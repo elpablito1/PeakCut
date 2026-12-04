@@ -72,6 +72,10 @@ are there, and only then offer to delete the old folder. Never delete anything w
   step cannot open paths longer than 260 characters on Windows.
 - **Secrets** are read from the environment or from files named by `*_FILE` settings. Never write a key, a real
   address or a personal path into a tracked file.
+- **The pages' language**: the text is written in English in `web/index.html`. Russian is a dictionary of those
+  phrases in `web/i18n-ru.js` (`{}` is something filled in, `{#}` a number), swapped in by `web/i18n.js` as the
+  page draws; the language is picked in Settings → Language. A new or changed phrase needs its line there, or it
+  shows in English.
 - **Pages** are plain HTML, CSS and JavaScript. Keep the existing palette, no shadows, and hover states that
   change colour only.
 - Comments and messages are written in plain language for people who do not program. Keep that tone.

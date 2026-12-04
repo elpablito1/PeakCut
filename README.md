@@ -14,6 +14,8 @@ This is a fork of [haziqahmedqasmi/PeakCut](https://github.com/haziqahmedqasmi/P
   same language, you pick which one is used.
 - **Captions in the right letters.** Russian, Ukrainian and Bulgarian stay in Cyrillic, Russian can be chosen as
   the caption language, and captions fall back to a font that has every letter, so none shows up as a box.
+- **The dashboard in Russian.** Settings → Language switches the pages between English and Russian (it starts in
+  Russian when the browser is set to Russian).
 - **Fewer AI tokens.** When a downloaded model already hears a clip's language, the sound is no longer sent to the
   AI a second time just for word timings.
 - **Speech to text on an NVIDIA graphics card** on your own computer, through Docker: about 3 times faster than the

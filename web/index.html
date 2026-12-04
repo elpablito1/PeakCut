@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PeakCut</title>
+<script src="/assets/i18n.js"></script>
 <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3625,6 +3626,7 @@ function setLang(v) {   // when the creator is changed in the add bar, their lan
   const more = $("#o_lang_more"); if (more) more.value = [...more.options].some(o => o.value === v) ? v : "";
 }
 document.addEventListener("change", e => { if (e.target.id === "o_lang_more" && e.target.value) setLang(e.target.value); });
+document.addEventListener("change", e => { if (e.target.id === "ui_lang") window.uiLang?.set(e.target.value); });
 document.addEventListener("change", async e => {
   const lang = e.target.dataset?.speechLang; if (!lang) return;
   try { await send("/api/speech/choice", {lang, model: e.target.value}, "PUT"); toast(`${langName(lang)} now uses ${e.target.selectedOptions[0].textContent}.`, "ok"); }
@@ -5883,6 +5885,7 @@ const setTabs = () => [
   ...(S.status.accounts === false ? [] : [["profile", "Profile", "user", "Your name, email and how you sign in"],
                                           ["security", "Security", "lock", "Password and signing out"]]),
   ["apps", "Connected apps", "plug", "Where your clips get posted"],
+  ["language", "Language", "chat", "The language of these pages"],
   ...(S.status.user?.is_admin ? [["speech", "Speech models", "chat", "The languages PeakCut can hear"],
                                  ["storage", "Storage", "folder", "Where videos and clips are kept"],
                                  ["updates", "Updates", "up", "Get new versions"]] : []),
@@ -5901,6 +5904,11 @@ async function drawSettings() {
         <p class="help">To keep it on the Windows taskbar: open the Start menu, type PeakCut, right-click it and choose <b>Pin to taskbar</b>. If you move the PeakCut folder, create the icon again.</p>
         <h2 style="margin-top:28px">Close PeakCut</h2><p class="help">Opened from the icon, PeakCut runs quietly in the background. Close it here.</p>
         <div class="row" style="margin-top:12px"><button class="btn" data-act="quitapp">Close PeakCut</button></div></section>`;
+    }
+    if (tab === "language") {
+      const L = window.uiLang || {lang: "en", langs: {en: "English"}};
+      body.innerHTML = `<section class="set-sec"><h2>Language</h2><p class="help">The language of PeakCut's pages, for this browser. Clips and captions keep their own language, set for each video or streamer.</p>
+        <label class="f">Language of the pages<select id="ui_lang" data-no-tr>${Object.entries(L.langs).map(([k, n]) => `<option value="${k}"${k === L.lang ? " selected" : ""}>${n}</option>`).join("")}</select></label></section>`;
     }
     if (tab === "updates") {
       const u = await api("/api/update");
