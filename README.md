@@ -164,6 +164,36 @@ downloaded models hear the same language, pick which one is used on the same pag
 Captions keep the language spoken when it is written in Latin letters, and Russian, Ukrainian and Bulgarian stay in
 Cyrillic letters. Russian can also be picked as the caption language for videos in other languages.
 
+### Faster speech to text with an NVIDIA graphics card
+
+On a computer with an NVIDIA card, a small helper in Docker can turn speech into text on the card: English is
+about three times faster than on the processor (10 minutes of speech in about 7 seconds on an RTX 5070 Ti) and a
+little more accurate, because the card runs the full model instead of the compact one. It needs Docker Desktop (on
+Windows with WSL 2, which passes the card through) and a recent NVIDIA driver. The first start downloads the model
+(about 1.1 GB). Pick any long random text as the shared secret:
+
+```
+PEAKCUT_ASR_TOKEN=<secret> PEAKCUT_ASR_BIND=127.0.0.1 docker compose -f deploy/gpu/docker-compose.yml up -d --build
+```
+
+In Windows PowerShell:
+
+```powershell
+$env:PEAKCUT_ASR_TOKEN="<secret>"; $env:PEAKCUT_ASR_BIND="127.0.0.1"; docker compose -f deploy/gpu/docker-compose.yml up -d --build
+```
+
+Then add to PeakCut's `.env` and restart it:
+
+```
+PEAKCUT_ASR_URL=http://127.0.0.1:9000
+PEAKCUT_ASR_TOKEN=<the same secret>
+```
+
+If PeakCut itself runs in Docker (`docker-compose.local.yml`), use `http://host.docker.internal:9000` instead. Other
+languages are still done on the processor; when the helper is stopped, PeakCut quietly does everything on the
+processor again. (Running the card's speech library directly on Windows, without Docker, crashes on current
+cards, which is why this goes through Docker.)
+
 ## Settings
 
 Everything is set through environment variables, normally in a `.env` file next to this README.

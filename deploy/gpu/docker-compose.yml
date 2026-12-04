@@ -1,5 +1,6 @@
 # The speech-to-text machine. Run on a server with an NVIDIA card, the NVIDIA driver and the NVIDIA container toolkit:
 #   PEAKCUT_ASR_TOKEN=<the shared secret> docker compose -f deploy/gpu/docker-compose.yml up -d --build
+# (On your own computer, next to PeakCut, see "Faster speech to text with an NVIDIA graphics card" in the README.)
 # Then, on the main PeakCut server, set PEAKCUT_ASR_URL=http://<this machine's private address>:9000 and the same
 # PEAKCUT_ASR_TOKEN. Keep port 9000 closed to the internet: only the private network should reach it.
 services:
@@ -12,7 +13,8 @@ services:
       PEAKCUT_ASR_TOKEN: ${PEAKCUT_ASR_TOKEN:?set PEAKCUT_ASR_TOKEN}
       PEAKCUT_ASR_BATCH: ${PEAKCUT_ASR_BATCH:-16}
       PEAKCUT_ASR_COPIES: ${PEAKCUT_ASR_COPIES:-1}
-    ports: ["9000:9000"]
+    # PEAKCUT_ASR_BIND=127.0.0.1 when PeakCut runs on this same computer: then nothing else can reach it
+    ports: ["${PEAKCUT_ASR_BIND:-0.0.0.0}:9000:9000"]
     volumes:
       - asrdata:/data
     deploy:
