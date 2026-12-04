@@ -1,9 +1,32 @@
-# PeakCut
+# PeakCut: multilingual and optimized
 
 Turn long videos and live streams into captioned vertical clips, ready to post. Free and open source: run it on
 your own computer or server, with your own AI key.
 
-Don't want to run it yourself? Use the hosted version at [peakcut.haziqqasmi.com](https://peakcut.haziqqasmi.com).
+This is a fork of [haziqahmedqasmi/PeakCut](https://github.com/haziqahmedqasmi/PeakCut) that understands speech in
+26 languages and does the same work faster and with fewer AI tokens. Everything else works as in the original.
+
+### What this fork adds
+
+- **26 spoken languages.** Settings → Speech models downloads a speech model when a language needs it: GigaAM for
+  Russian, Parakeet for 25 European languages (Spanish, French, German, Italian, Polish, Ukrainian and more), a
+  Portuguese model, Arabic as before, and a small, fast English model for slow computers. When two models hear the
+  same language, you pick which one is used.
+- **Captions in the right letters.** Russian, Ukrainian and Bulgarian stay in Cyrillic, Russian can be chosen as
+  the caption language, and captions fall back to a font that has every letter, so none shows up as a box.
+- **Fewer AI tokens.** When a downloaded model already hears a clip's language, the sound is no longer sent to the
+  AI a second time just for word timings.
+- **Speech to text on an NVIDIA graphics card** on your own computer, through Docker: about 3 times faster than the
+  processor (10 minutes of English in 6.6 seconds on an RTX 5070 Ti) and a little more accurate.
+  See [Faster speech to text](#faster-speech-to-text-with-an-nvidia-graphics-card).
+- **Still-screen check about 7 times faster.** Game menus, loading and "be right back" screens are found on
+  smaller frames; clips are still cut from the original in full quality.
+- **Easier to install.** A step-by-step Quick start with a Python virtual environment or Docker on your own
+  computer, a fix for fresh installs that answered every request with an error, and update notices that follow
+  this fork.
+
+The hosted version at [peakcut.haziqqasmi.com](https://peakcut.haziqqasmi.com) runs the original PeakCut, without
+these changes.
 
 Paste a YouTube, Twitch or Kick link (or upload a file) and PeakCut finds the moments worth clipping, cuts them to
 9:16, adds word-by-word captions and a hook, and can post them to your connected accounts. It can also record a
