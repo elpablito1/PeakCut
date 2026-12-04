@@ -38,9 +38,10 @@ def motion_map(path: str | Path, bucket: float = 2.0) -> list[tuple[float, float
         proc = subprocess.run(
             [_FFMPEG, "-hide_banner", "-loglevel", "error",
              "-i", str(path),
-             # measured on 15 frames a second at 640 wide: about 14x faster than every full-size frame, and a
-             # still screen stands apart from slow movement even more clearly. Clips are still cut from the original.
-             "-vf", "fps=15,scale='min(640,iw)':-2,tblend=all_mode=difference,signalstats,metadata=print:file=-",
+             # every frame, made 640 wide: about 7x faster than full size and, on a real stream, the same menus and
+             # waiting screens found. Fewer frames a second would make every change look bigger and miss them.
+             # Clips are still cut from the original.
+             "-vf", "scale='min(640,iw)':-2,tblend=all_mode=difference,signalstats,metadata=print:file=-",
              "-an", "-f", "null", "-"],
             capture_output=True, text=True, timeout=900,
         )
