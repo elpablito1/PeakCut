@@ -828,6 +828,9 @@ def render_one(job, clip, words):
         # the last word on it: whatever was said, nothing is drawn in Hindi or Urdu script
         # (Urdu or Hindi asked for in their own script: drawn in it; any other language: never Hindi or Urdu script)
         script = tl if tl in ("hi", "ur") and raw and clip.get("trans_for") == span + [tl] else ""
+        # Russian (Cyrillic) captions or heading: drawn with a font that has those letters
+        if not script and re.search(r"[Ѐ-ӿ]", local.get("hook", "") + " ".join(w["w"] for w in raw or [])):
+            script = "ru"
         local.update(script=script, cap_lang=tl)
         near = [dict(w, s=w["s"] - off, e=w["e"] - off) for w in (raw if script or not raw else roman.words(raw))]
         who = creators.get(job["creator"]) if job.get("creator") else None
@@ -1347,7 +1350,7 @@ def _run_job(job):
     yt_code = (yt[1].lower().split("-")[0] if yt else "")
     yt_model = yt_code if fetch_model.known(yt_code) and (yt_code == fetch_model.DEFAULT or fetch_model.ready(yt_code)) else ""
     if not yt and not forcing and speech != fetch_model.DEFAULT and not transcribe.REMOTE and not fetch_model.ready(speech):
-        if fetch_model.state[speech]["doing"]:
+        if fetch_model.status(speech) == "downloading":
             _set(job, stage=f"Waiting for the {fetch_model.label(speech)} speech model to finish downloading")
         fetch_model.ensure(speech, start=False)      # waits for a download already running, else says what to do
     if forcing:

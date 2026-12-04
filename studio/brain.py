@@ -82,8 +82,8 @@ Rules:
 - Write hook, title, description, hashtags and highlight_words in the language the video is in, when that language
   is written in Latin letters (a Spanish video gets Spanish ones, a French video French ones), with its proper
   spelling and accents. If the video is in Hindi or Urdu, write them in Roman letters the way people type Hindi and
-  Urdu in chats (Hinglish: "yaar ye kya ho gaya"), never in Devanagari or Urdu script. For a language in another
-  script (Arabic, Russian, Japanese...), write them in English.
+  Urdu in chats (Hinglish: "yaar ye kya ho gaya"), never in Devanagari or Urdu script. A Russian, Ukrainian or
+  Bulgarian video gets them in its own language, in Cyrillic letters. For a language in another script (Arabic, Japanese...), write them in English.
 - category: one of funny, fail, clutch, rage, shock, take, story, other.
 - reason: one short sentence on why it works.
 {language}
@@ -692,8 +692,9 @@ long. The moment that was picked runs from about {a:.1f}s to {b:.1f}s in this au
 3. Language. Write what is said in the language it is said in, with that language's proper spelling, accents and
    punctuation (Spanish stays Spanish: "¿Qué hiciste?"). Hindi and Urdu are written in Roman letters the way people
    type them in chats (Hinglish): the same words that were said, never translated, never in Devanagari or Urdu
-   script ("یار یہ کیا ہے" is written "yaar ye kya hai"); English words they mix in stay English. Any other language
-   not written in Latin letters (Arabic, Russian, Japanese, Korean, Chinese and so on): translate it into English.
+   script ("یار یہ کیا ہے" is written "yaar ye kya hai"); English words they mix in stay English. Russian, Ukrainian and
+   Bulgarian stay in their own language, in Cyrillic letters. Any other language not written in Latin letters (Arabic, Japanese, Korean, Chinese and so
+   on): translate it into English.
 4. Timing. Split the words into short phrases of 1 to 4 words, in order, each with the second it starts and the
    second it ends in this audio, as exactly as you can hear it, to a tenth of a second. Phrases never overlap.
 5. Heading. hook: in the same language as the captions (Spanish captions, Spanish heading; English captions,
@@ -1025,8 +1026,9 @@ def listen(audio: tuple, pcm, dur: float, a: float, b: float, min_len: int, max_
 
 FIX_SCHEMA = {"type": "ARRAY", "items": {"type": "STRING"}}
 # Languages written in Latin letters keep the words that were said, in their own spelling (the caption fonts draw
-# them); Hindi and Urdu keep theirs too, in Roman letters (Hinglish). Every other language becomes English captions.
-KEEP_LANGS = ("en", "hi", "ur", "es", "pt", "fr", "de", "it", "nl", "pl", "tr", "ro", "sv", "no", "nb", "da", "fi", "cs", "sk", "hu",
+# them); Hindi and Urdu keep theirs too, in Roman letters (Hinglish); Russian, Ukrainian and Bulgarian keep their
+# Cyrillic letters (they have their own caption font). Every other language becomes English captions.
+KEEP_LANGS = ("en", "hi", "ur", "ru", "uk", "bg", "mt", "es", "pt", "fr", "de", "it", "nl", "pl", "tr", "ro", "sv", "no", "nb", "da", "fi", "cs", "sk", "hu",
               "id", "ms", "tl", "ca", "hr", "sl", "et", "lv", "lt", "sq", "sw", "af", "eu", "gl", "is", "ga", "cy")
 
 
@@ -1047,13 +1049,15 @@ def _spread(text: str, s: float, e: float) -> list:
 
 # The caption languages one can pick (the captions are drawn with Latin letters: Hindi and Urdu in Roman letters)
 # (in this order on the page). "rom": Hinglish, Urdu or Hindi in Roman letters with English mixed in, the way people
-# type it; "ur" and "hi": Urdu in its own (Nastaliq) script and Hindi in Devanagari.
+# type it; "ur" and "hi": Urdu in its own (Nastaliq) script and Hindi in Devanagari; "ru": Russian in Cyrillic.
 CAP_LANGS = {"rom": "Hinglish (Roman Urdu / Hindi)", "en": "English", "ur": "Urdu", "hi": "Hindi", "es": "Spanish",
-             "pt": "Portuguese", "fr": "French", "de": "German", "it": "Italian", "id": "Indonesian", "tr": "Turkish"}
+             "pt": "Portuguese", "fr": "French", "de": "German", "it": "Italian", "id": "Indonesian", "tr": "Turkish",
+             "ru": "Russian"}
 SCRIPT_NOTE = {"rom": " Write it in Roman letters, the way people type Urdu or Hindi in chats (Hinglish), English words "
                       "they mix in staying English; never in Urdu or Devanagari script.",
                "ur": " Write it in Urdu script (as Urdu is written, right to left), never in Roman letters.",
-               "hi": " Write it in Hindi, in Devanagari script, never in Roman letters."}
+               "hi": " Write it in Hindi, in Devanagari script, never in Roman letters.",
+               "ru": " Write it in Russian, in Cyrillic letters, never in Latin letters."}
 TRANSLATE = """Translate the captions of one short video clip into {lang}.
 
 First read all of it, with the title, and work out what it is about and what each line means in context. Then

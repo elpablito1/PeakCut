@@ -98,7 +98,7 @@ def overview() -> dict:
                    "working": sum(1 for j in all_jobs if j["status"] in ("queued", "running"))},
         "daily": list(daily.values()), "by_purpose": by_purpose, "log": log, "now": now_box,
         "server": {"speech_model": transcribe.model_ready(),
-                   "speech_more": {m[0]: fetch_model.ready(k) for k, m in fetch_model.MODELS.items() if k != fetch_model.DEFAULT},
+                   "speech_more": {m["name"]: fetch_model.model_ready(k) for k, m in fetch_model.MODELS.items() if k != fetch_model.DEFAULT_MODEL},
                    "ai_key": ai.ready(), "ai_provider": ai.label(),
                    "ai_model": (ai.models() or [""])[0], "google": auth.google_ready(), "mail": mailer.ready(),
                    "free_gb": round(shutil.disk_usage(config.DATA_DIR).free / 1e9, 1),

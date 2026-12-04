@@ -51,8 +51,8 @@ def archive(name):
     return out.getvalue()
 
 
-ARCHIVES = {k: archive(m[1]) for k, m in fetch_model.MODELS.items()}
-tampered = set()      # languages whose download is swapped for a different file
+ARCHIVES = {k: archive(m["folder"]) for k, m in fetch_model.MODELS.items()}
+tampered = set()      # models whose download is swapped for a different file
 
 
 class Answer(io.BytesIO):
@@ -63,24 +63,29 @@ class Answer(io.BytesIO):
 
 def fake_open(url, timeout=None):
     downloads.append(url)
-    lang = next(k for k, m in fetch_model.MODELS.items() if m[2] == url)
-    return Answer(ARCHIVES[lang] + (b"changed" if lang in tampered else b""))
+    model = next(k for k, m in fetch_model.MODELS.items() if m["url"] == url)
+    return Answer(ARCHIVES[model] + (b"changed" if model in tampered else b""))
 
 
 # ---- the list of models, and where Arabic comes from
-check("English and Arabic are known", sorted(fetch_model.MODELS), ["ar", "en"])
-check("Arabic is downloaded from its own address, not English's", fetch_model.MODELS["ar"][2] != fetch_model.MODELS["en"][2], True)
+AR, EN, RU2, RU3, EU = "fastconformer-ar", "parakeet-en", "gigaam-v2-ru", "gigaam-v3-ru", "parakeet-25"
+check("English, Arabic and Russian are known", all(fetch_model.known(x) for x in ("en", "ar", "ru")), True)
+check("every model but English has its archive checked by its fingerprint",
+      [k for k, m in fetch_model.MODELS.items() if k != EN and not re.fullmatch(r"[0-9a-f]{64}", m["sha"])], [])
+check("every model hears only languages PeakCut lists", [k for k, m in fetch_model.MODELS.items() if not set(m["langs"]) <= set(fetch_model.LANGS)], [])
+check("every language has a model", [x for x in fetch_model.LANGS if not fetch_model.candidates(x)], [])
+check("each model has its own folder", len({m["folder"] for m in fetch_model.MODELS.values()}), len(fetch_model.MODELS))
+check("Arabic is downloaded from its own address, not English's", fetch_model.MODELS[AR]["url"] != fetch_model.MODELS[EN]["url"], True)
 check("Arabic's address names one fixed version of the file, not the latest",
-      fetch_model.MODELS["ar"][2], lambda u: "/resolve/main/" not in u and re.search(r"/resolve/[0-9a-f]{40}/", u))
-check("Arabic's fingerprint is known, so the download is checked", fetch_model.MODELS["ar"][5], lambda h: re.fullmatch(r"[0-9a-f]{64}", h))
-mirror = subprocess.run([sys.executable, "-c", "from studio import fetch_model as f; print(f.MODELS['ar'][2]); print(f.MODELS['ar'][5])"],
+      fetch_model.MODELS[AR]["url"], lambda u: "/resolve/main/" not in u and re.search(r"/resolve/[0-9a-f]{40}/", u))
+mirror = subprocess.run([sys.executable, "-c", "from studio import fetch_model as f; m = f.MODELS['fastconformer-ar']; print(m['url']); print(m['sha'])"],
                         env={**os.environ, "PEAKCUT_ASR_MODEL_AR_URL": "https://mirror.example/ar.tar.bz2"},
                         capture_output=True, text=True).stdout.split()
 check("a mirror set with PEAKCUT_ASR_MODEL_AR_URL is used, and still checked against the same fingerprint",
-      mirror, ["https://mirror.example/ar.tar.bz2", fetch_model.MODELS["ar"][5]])
-real_ar = fetch_model.MODELS["ar"]
-# From here on the stand-in archive is "the real file": its fingerprint is the one expected.
-fetch_model.MODELS["ar"] = real_ar[:5] + (hashlib.sha256(ARCHIVES["ar"]).hexdigest(),)
+      mirror, ["https://mirror.example/ar.tar.bz2", fetch_model.MODELS[AR]["sha"]])
+# From here on the stand-in archives are "the real files": their fingerprints are the ones expected.
+for k in fetch_model.MODELS:
+    fetch_model.MODELS[k]["sha"] = hashlib.sha256(ARCHIVES[k]).hexdigest()
 fetch_model.urllib.request.urlopen = fake_open
 check("each language has its own folder", fetch_model.folder("ar") != fetch_model.folder("en"), True)
 check("nothing is here to begin with", (fetch_model.status("en"), fetch_model.status("ar")), ("missing", "missing"))
@@ -93,7 +98,7 @@ except RuntimeError as e:
     said = str(e)
 check("a video needing Arabic says what to do instead of downloading", ("Speech models" in said, downloads), (True, []))
 try:
-    transcribe._new("ar")
+    transcribe._new("ar", AR)
     said = ""
 except RuntimeError as e:
     said = str(e)
@@ -101,12 +106,12 @@ check("...and so does loading the model for transcribing", ("Speech models" in s
 
 # ---- the routes: list, download, remove
 r = c.get("/api/speech").json()["models"]
-check("the page lists both languages with their size", [(m["lang"], m["state"], m["size_mb"] > 0) for m in r],
-      [("en", "missing", True), ("ar", "missing", True)])
+check("the page lists every model with its size and languages", [(m["id"], m["state"], m["size_mb"] > 0, bool(m["langs"])) for m in r],
+      [(k, "missing", True, True) for k in fetch_model.MODELS])
 check("an unknown language is refused", c.post("/api/speech/xx", headers=ORIGIN).status_code, 400)
 check("another website cannot start a download", c.post("/api/speech/ar", headers={"Origin": "https://evil.example"}).status_code, 403)
 check("...and nothing was downloaded", downloads, [])
-tampered.add("ar")         # the file at the address was changed: it must not be unpacked
+tampered.add(AR)         # the file at the address was changed: it must not be unpacked
 try:
     fetch_model.ensure("ar")
     said = ""
@@ -114,8 +119,8 @@ except RuntimeError as e:
     said = str(e)
 check("a downloaded file with the wrong fingerprint is refused, in plain words",
       ("not the one it expects" in said and "Nothing was unpacked" in said, fetch_model.ready("ar")), (True, False))
-check("...it says which fingerprint it got and which it expected", fetch_model.MODELS["ar"][5] in said and "SHA-256" in said, True)
-check("...the reason is shown on the Speech models page", "not the expected one" in fetch_model.state["ar"]["error"], True)
+check("...it says which fingerprint it got and which it expected", fetch_model.MODELS[AR]["sha"] in said and "SHA-256" in said, True)
+check("...the reason is shown on the Speech models page", "not the expected one" in fetch_model.state[AR]["error"], True)
 check("...and nothing is left behind", sorted(p.name for p in config.MODELS_DIR.iterdir()) if config.MODELS_DIR.exists() else [], [])
 tampered.clear()
 downloads.clear()
@@ -127,15 +132,42 @@ for _ in range(100):
 check("Arabic arrives whole, in its own folder", (fetch_model.ready("ar"), sorted(p.name for p in fetch_model.folder("ar").iterdir())),
       (True, ["decoder.int8.onnx", "encoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"]))
 check("English was not touched", fetch_model.ready("en"), False)
-check("nothing is left over from the download", sorted(p.name for p in config.MODELS_DIR.iterdir()), [fetch_model.MODELS["ar"][1]])
+check("nothing is left over from the download", sorted(p.name for p in config.MODELS_DIR.iterdir()), [fetch_model.MODELS[AR]["folder"]])
 check("the status tells every page Arabic is ready", c.get("/api/status").json()["speech"]["ar"]["state"], "ready")
 check("asking again downloads nothing more", (c.post("/api/speech/ar", headers=ORIGIN).status_code, len(downloads)), (200, 1))
 check("English can't be removed", c.delete("/api/speech/en", headers=ORIGIN).status_code, 400)
 
-transcribe._pool("ar").made += 1                  # pretend a video is transcribing in Arabic right now
+transcribe._pool(AR).made += 1                  # pretend a video is transcribing in Arabic right now
 check("a model in use is not removed", (c.delete("/api/speech/ar", headers=ORIGIN).status_code, fetch_model.ready("ar")), (409, True))
-transcribe._pool("ar").made -= 1
+transcribe._pool(AR).made -= 1
 check("Arabic can be removed when nothing uses it", (c.delete("/api/speech/ar", headers=ORIGIN).status_code, fetch_model.folder("ar").exists()), (200, False))
+
+# ---- a model that hears many languages, and picking which model hears a language
+def wait_ready(model):
+    for _ in range(100):
+        if fetch_model.model_ready(model):
+            return True
+        time.sleep(0.05)
+    return False
+
+
+check("Spanish needs the 25-language model", (fetch_model.model_for("es"), fetch_model.status("es")), (EU, "missing"))
+check("...asked for by language, that model is downloaded", c.post("/api/speech/es", headers=ORIGIN).status_code == 200 and wait_ready(EU), True)
+check("...and now Spanish, French and Russian can all be heard", [fetch_model.ready(x) for x in ("es", "fr", "ru")], [True, True, True])
+check("...with one model, loaded once for all of them", transcribe._pool(fetch_model.model_for("es")) is transcribe._pool(fetch_model.model_for("fr")), True)
+check("...and the add-video page offers them", c.get("/api/status").json()["speech"]["fr"]["state"], "ready")
+c.post(f"/api/speech/{RU3}", headers=ORIGIN)
+wait_ready(RU3)
+check("a model made for Russian is used for it before the 25-language one", fetch_model.model_for("ru"), RU3)
+s = c.get("/api/speech").json()
+check("the page asks which model hears Russian", [(x["lang"], x["using"], sorted(x["options"])) for x in s["choices"]], [("ru", RU3, sorted([RU3, EU]))])
+check("the admin can pick the other one", c.put("/api/speech/choice", json={"lang": "ru", "model": EU}, headers=ORIGIN).status_code, 200)
+check("...and it is used from then on", fetch_model.model_for("ru"), EU)
+check("a model that isn't downloaded can't be picked", c.put("/api/speech/choice", json={"lang": "ru", "model": RU2}, headers=ORIGIN).status_code, 400)
+check("a model that doesn't hear the language can't be picked", c.put("/api/speech/choice", json={"lang": "ru", "model": AR}, headers=ORIGIN).status_code, 400)
+check("another website can't change the pick", c.put("/api/speech/choice", json={"lang": "ru", "model": RU3}, headers={"Origin": "https://evil.example"}).status_code, 403)
+c.delete(f"/api/speech/{EU}", headers=ORIGIN)
+check("when the picked model is removed, the other one is used again", (fetch_model.model_for("ru"), fetch_model.ready("es")), (RU3, False))
 
 # ---- choosing the language
 check("a video can be marked as Arabic", jobs.clean_options({"lang": "ar"}), {"lang": "ar"})

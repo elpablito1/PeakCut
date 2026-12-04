@@ -770,9 +770,11 @@ def status(request: Request):
 
 
 def _speech_brief() -> dict:
-    """Which spoken languages can be transcribed here: for the language choice when adding a video."""
+    """Which spoken languages can be transcribed here: for the language choice when adding a video. size_mb: of the
+    model that would be downloaded for it."""
     from . import fetch_model
-    return {k: {"label": m[0], "size_mb": m[3], "state": fetch_model.status(k)} for k, m in fetch_model.MODELS.items()}
+    return {k: {"label": name, "size_mb": fetch_model.MODELS[fetch_model.model_for(k)]["size"], "state": fetch_model.status(k)}
+            for k, name in fetch_model.LANGS.items()}
 
 
 def _ask_rating() -> bool:
@@ -2240,39 +2242,61 @@ def ai_test(request: Request):
         raise HTTPException(502, ai.explain(e) or "The AI did not answer. Check the key and the model, then try again.")
 
 
-# ---------------------------------------------------------------- speech models, one per spoken language
-# Only the owner (or an admin, when accounts are on) can download or delete them: they are shared by everyone here.
-def _speech_lang(lang: str) -> str:
+# ---------------------------------------------------------------- speech models (a model hears one language or more)
+# Only the owner (or an admin, when accounts are on) can download, delete or pick them: they are shared by everyone here.
+def _speech_model(name: str) -> str:
+    """A model, by its own name or by a language it hears (the one that would be used for it)."""
     from . import fetch_model
-    if not fetch_model.known(lang):
+    m = fetch_model.resolve(name)
+    if not m:
         raise HTTPException(400, "PeakCut has no speech model for that language.")
-    return lang
+    return m
 
 
 @app.get("/api/speech")
 def speech_list(request: Request):
     _admin(request)
     from . import fetch_model
-    return {"models": [{"lang": k, "label": m[0], "size_mb": m[3], "credit": m[4], "state": fetch_model.status(k),
+    using = {lang: fetch_model.model_for(lang) for lang in fetch_model.LANGS}
+    return {"models": [{"id": k, "name": m["name"], "langs": list(m["langs"]), "note": m["note"], "size_mb": m["size"],
+                        "credit": m["credit"], "state": fetch_model.model_status(k),
                         "percent": fetch_model.state[k]["percent"], "error": fetch_model.state[k]["error"],
-                        "default": k == fetch_model.DEFAULT} for k, m in fetch_model.MODELS.items()]}
+                        "default": k == fetch_model.DEFAULT_MODEL,
+                        "used_for": [lang for lang in m["langs"] if using[lang] == k and fetch_model.model_ready(k)]}
+                       for k, m in fetch_model.MODELS.items()],
+            # languages more than one downloaded model hears: the admin picks which one is used
+            "choices": [{"lang": lang, "using": using[lang], "options": [m for m in fetch_model.candidates(lang) if fetch_model.model_ready(m)]}
+                        for lang in fetch_model.LANGS
+                        if sum(fetch_model.model_ready(m) for m in fetch_model.candidates(lang)) > 1]}
 
 
-@app.post("/api/speech/{lang}")
-def speech_download(request: Request, lang: str):
+@app.put("/api/speech/choice")
+def speech_choose(request: Request, body: dict = Body(...)):
     _admin(request)
     from . import fetch_model
-    fetch_model.start(_speech_lang(lang))
+    try:
+        fetch_model.choose(str(body.get("lang") or ""), str(body.get("model") or ""))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     ctx.bump()
     return speech_list(request)
 
 
-@app.delete("/api/speech/{lang}")
-def speech_remove(request: Request, lang: str):
+@app.post("/api/speech/{name}")
+def speech_download(request: Request, name: str):
+    _admin(request)
+    from . import fetch_model
+    fetch_model.start(_speech_model(name))
+    ctx.bump()
+    return speech_list(request)
+
+
+@app.delete("/api/speech/{name}")
+def speech_remove(request: Request, name: str):
     _admin(request)
     from . import fetch_model
     try:
-        fetch_model.remove(_speech_lang(lang))
+        fetch_model.remove(_speech_model(name))
     except ValueError as e:
         raise HTTPException(400, str(e))
     except RuntimeError as e:

@@ -1,6 +1,6 @@
 """Speech to text with word timestamps, through sherpa-onnx: Parakeet 0.6b for English, and one model per other
-spoken language (see MODELS in fetch_model.py). Each language has its own copies of its model; one that has not
-been used for a while is put away to free the memory (English stays).
+spoken language (see MODELS in fetch_model.py). Each model has its own copies, shared by the languages it hears;
+one that has not been used for a while is put away to free the memory (English stays).
 
 It runs in one of two places. On this machine's processors (the default), or, when PEAKCUT_ASR_URL is set, on a
 separate machine with a graphics card (studio/asr_worker.py), which does the same work many times faster. If that
@@ -32,7 +32,7 @@ IDLE = int(os.environ.get("PEAKCUT_ASR_IDLE_MINUTES", "15")) * 60      # a langu
 
 
 class _Pool:
-    """The copies of one language's model: the idle ones wait in `free`; `made` counts all of them."""
+    """The copies of one model: the idle ones wait in `free`; `made` counts all of them."""
     def __init__(self):
         self.free: "queue.LifoQueue" = queue.LifoQueue()
         self.made = 0
@@ -40,30 +40,31 @@ class _Pool:
 
 
 _pools: dict = {}
+_owner: dict = {}      # id of a copy -> its model, so it goes back where it came from even if the choice changed
 
 
-def _pool(lang: str) -> _Pool:
-    """This language's copies, and a chance to put away other languages nobody has used for a while."""
+def _pool(model: str) -> _Pool:
+    """This model's copies, and a chance to put away other models nobody has used for a while."""
     now = time.time()
     with _lock:
         for other, p in list(_pools.items()):
-            if other not in (lang, fetch_model.DEFAULT) and now - p.used > IDLE and p.free.qsize() >= p.made:
+            if other not in (model, fetch_model.DEFAULT_MODEL) and now - p.used > IDLE and p.free.qsize() >= p.made:
                 del _pools[other]
-        p = _pools.get(lang)
+        p = _pools.get(model)
         if p is None:
-            p = _pools[lang] = _Pool()
+            p = _pools[model] = _Pool()
         p.used = now
         return p
 
 
-def unload(lang: str) -> bool:
-    """Forget a language's copies (before its model is deleted). False if one is in use right now."""
+def unload(model: str) -> bool:
+    """Forget a model's copies (before it is deleted). False if one is in use right now."""
     with _lock:
-        p = _pools.get(lang)
+        p = _pools.get(model)
         if p is not None:
             if p.free.qsize() < p.made:
                 return False
-            del _pools[lang]
+            del _pools[model]
     return True
 
 # The machine with the graphics card, if there is one.
@@ -83,13 +84,16 @@ def model_ready(lang: str = fetch_model.DEFAULT) -> bool:
 
 
 def _model_files(d) -> dict:
-    """The model's three parts. A graphics card wants the full-precision files; processors the compact ones."""
+    """The model's three parts. A graphics card wants the full-precision files; processors the compact ones. Each
+    part is picked on its own: some models (Russian) ship only a compact encoder next to a plain decoder and joiner."""
     kinds = ("fp16", "", "int8") if PROVIDER != "cpu" else ("int8", "", "fp16")
-    for k in kinds:
-        names = {p: d / (f"{p}.{k}.onnx" if k else f"{p}.onnx") for p in ("encoder", "decoder", "joiner")}
-        if all(f.is_file() for f in names.values()):
-            return {p: str(f) for p, f in names.items()}
-    raise FileNotFoundError(f"No speech model files in {d}")
+    out = {}
+    for p in ("encoder", "decoder", "joiner"):
+        f = next((f for k in kinds if (f := d / (f"{p}.{k}.onnx" if k else f"{p}.onnx")).is_file()), None)
+        if not f:
+            raise FileNotFoundError(f"No speech model files in {d}")
+        out[p] = str(f)
+    return out
 
 
 _lib = {"mod": None}
@@ -167,12 +171,13 @@ def _load_sherpa():
                        "folder somewhere short, like C:\\peakcut, and start it again.") from first
 
 
-def _new(lang: str = fetch_model.DEFAULT):
+def _new(lang: str, model: str):
     sherpa_onnx = _sherpa()
     # English is downloaded here, once, if it was never fetched. Other languages are only ever downloaded when
     # someone asks for them; here we only wait for a download already running.
-    fetch_model.ensure(lang, start=lang == fetch_model.DEFAULT)
-    d = fetch_model.folder(lang)
+    if not fetch_model.model_ready(model):
+        fetch_model.ensure(lang, start=lang == fetch_model.DEFAULT)
+    d = fetch_model.model_folder(model)
     return sherpa_onnx.OfflineRecognizer.from_transducer(
         **_model_files(d),
         tokens=str(d / "tokens.txt"),
@@ -188,7 +193,8 @@ def _new(lang: str = fetch_model.DEFAULT):
 def _take(lang: str = fetch_model.DEFAULT, wait: bool = True):
     """A free copy of the language's model: one that is idle, a new one while there is room for more, else wait for
     one (or, with wait=False, None)."""
-    p = _pool(lang)
+    model = fetch_model.model_for(lang)
+    p = _pool(model)
     try:
         return p.free.get_nowait()
     except queue.Empty:
@@ -199,11 +205,13 @@ def _take(lang: str = fetch_model.DEFAULT, wait: bool = True):
             p.made += 1
     if make:
         try:
-            return _new(lang)
+            rec = _new(lang, model)
         except Exception:
             with _lock:
                 p.made -= 1
             raise
+        _owner[id(rec)] = model
+        return rec
     return p.free.get() if wait else None
 
 
@@ -212,8 +220,8 @@ def _take_now(lang: str = fetch_model.DEFAULT):
     return _take(lang, wait=False)
 
 
-def _give_back(rec, lang: str):
-    _pool(lang).free.put(rec)
+def _give_back(rec, lang: str = ""):
+    _pool(_owner[id(rec)]).free.put(rec)
 
 
 def _recognizer(lang: str = fetch_model.DEFAULT):

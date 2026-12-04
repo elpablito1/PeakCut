@@ -46,13 +46,26 @@ check("Urdu is asked for in Urdu script", "Urdu script" in reply["prompt"])
 brain.translate_captions(said, "hi")
 check("Hindi is asked for in Devanagari", "Devanagari" in reply["prompt"])
 check("the list starts with Hinglish, then English, Urdu and Hindi", list(brain.CAP_LANGS)[:4] == ["rom", "en", "ur", "hi"])
-from studio import render   # noqa: E402
+from studio import render, roman   # noqa: E402
 uw = [{"w": w, "s": i * 0.5, "e": i * 0.5 + 0.4} for i, w in enumerate("یار یہ کیا ہے".split())]
 ass = render.build_ass(uw, 0, 3, "", "bounce", [], 400, 1400, script="ur")
 check("Urdu captions are drawn with an Urdu font, a whole line at a time",
       "Noto Nastaliq Urdu" in ass and "یار {\c&H00F0FF&}یہ" in ass and "\pos(540," in ass, ass[-400:])
 hw = [{"w": w, "s": i * 0.5, "e": i * 0.5 + 0.4} for i, w in enumerate("यार यह क्या है".split())]
 check("Hindi captions are drawn with a Devanagari font", "Noto Sans Devanagari" in render.build_ass(hw, 0, 3, "", "bounce", [], 400, 1400, script="hi"))
+rw = [{"w": w, "s": i * 0.5, "e": i * 0.5 + 0.4} for i, w in enumerate("Привет как дела".split())]
+check("Russian captions are drawn with a Cyrillic font, in Cyrillic letters",
+      "Noto Sans ExtraBold" in (a := render.build_ass(rw, 0, 3, "", "bounce", [], 400, 1400, script="ru")) and "Привет" in a)
+check("Russian captions stay Russian (never English, never Latin letters)",
+      (brain.needs_translation("ru"), roman.to_roman("Привет")) == (False, "Привет"))
+pw = [{"w": w, "s": i * 0.5, "e": i * 0.5 + 0.4} for i, w in enumerate("Zażółć gęślą jaźń".split())]
+lilita = {"font": "Lilita One"}
+check("a style font missing letters (Polish in Lilita One) gives way to one that has them, caption and heading",
+      render.build_ass(pw, 0, 3, "Łódź śpi", lilita, [], 400, 1400, hook_look=render.templates.clean_look({"hook": lilita})["hook"])
+      .count("Noto Sans ExtraBold") >= 2)
+gw = [{"w": w, "s": i * 0.5, "e": i * 0.5 + 0.4} for i, w in enumerate("Grüße aus München".split())]
+check("...but a font that has every letter (German in Lilita One) is kept",
+      "Noto Sans ExtraBold" not in render.build_ass(gw, 0, 3, "Schöne Grüße", lilita, [], 400, 1400))
 check("a language that isn't on the list changes nothing", brain.translate_captions(said, "xx")[0] == said)
 
 # the language is kept per video and per streamer

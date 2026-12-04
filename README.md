@@ -113,6 +113,17 @@ offers to download it. Set a creator's language on their Setup page so their liv
 It understands Modern Standard Arabic and everyday dialects, and the AI turns English words said in between
 back into English. Captions on the clips are in English.
 
+### Videos in other languages
+
+**Settings → Speech models** lists every speech model PeakCut can download, with its size and the languages it
+hears: GigaAM for Russian, a Portuguese model, Parakeet for 25 European languages (Spanish, French, German,
+Italian, Polish, Ukrainian and more) and a smaller, faster English model for slow computers. Download one, or just
+choose the language under Options when adding a video and PeakCut offers to download what it needs. When two
+downloaded models hear the same language, pick which one is used on the same page.
+
+Captions keep the language spoken when it is written in Latin letters, and Russian, Ukrainian and Bulgarian stay in
+Cyrillic letters. Russian can also be picked as the caption language for videos in other languages.
+
 ## Settings
 
 Everything is set through environment variables, normally in a `.env` file next to this README.
@@ -153,6 +164,9 @@ python -m studio.admin grant you@example.com
 Video work is done with `ffmpeg` and `yt-dlp`. Speech is transcribed with `sherpa-onnx` and NVIDIA's Parakeet
 model (English) and FastConformer Arabic model, both released by NVIDIA under the Creative Commons Attribution 4.0
 licence (CC-BY-4.0). The Arabic model was converted for sherpa-onnx with `tools/export_arabic_model.py`.
+The other models (GigaAM v2 and v3 by SberDevices, MIT licence; Parakeet TDT 0.6b v3, Parakeet TDT 110m and
+FastConformer Portuguese by NVIDIA, CC-BY-4.0) are the ones converted by the sherpa-onnx project. Russian captions
+are drawn with Noto Sans (SIL Open Font License).
 Data is kept per user: accounts in the database (SQLite on your own computer, PostgreSQL on a server), videos and
 clips in each user's own folder. [AGENTS.md](AGENTS.md) is a short map of the code for contributors and AI coding
 assistants.

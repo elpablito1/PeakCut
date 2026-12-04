@@ -3608,18 +3608,28 @@ function drawAdd(variant) {
 const LAYOUT_SHORT = {blur:"Blurred fill", zoom:"Zoomed in", crop:"Fill screen", left:"Keep left", right:"Keep right", fit:"Black bars", split:"Split screen", gameplay:"Gameplay + facecam", podcast:"Podcast split"};
 /* The language spoken in the video picks which speech model writes the transcript. Languages other than English
    need their model downloaded once (Settings → Speech models). */
-const LANG_NATIVE = {ar:"العربية"};
+const LANG_NATIVE = {ar:"العربية", ru:"Русский"};
 const speechLangs = () => S.status.speech || {en:{label:"English", state:"ready", size_mb:0}};
 const langName = k => { const m = speechLangs()[k]; return m ? m.label + (LANG_NATIVE[k] ? " · " + LANG_NATIVE[k] : "") : k; };
 function langSeg(val) {
   const L = speechLangs(); if (!L[val]) val = "en";
-  return `<div class="ob"><div class="ot">Spoken language</div><input type="hidden" id="o_lang" value="${esc(val)}"><div class="seg" role="group" aria-label="Spoken language">${Object.entries(L).map(([k, m]) =>
-    `<button type="button" data-seg="o_lang" data-v="${esc(k)}" aria-pressed="${k === val}">${esc(langName(k))}<small>${k === "en" ? "Default" : m.state === "ready" ? "Ready" : m.state === "downloading" ? "Downloading" : `Adds ${esc(m.size_mb)} MB once`}</small></button>`).join("")}</div></div>`;
+  // a button for English and each language that can be heard here (or is on its way); every other one in a list
+  const all = Object.entries(L), near = all.filter(([k, m]) => k === "en" || k === val || m.state !== "missing"), far = all.filter(x => !near.includes(x));
+  return `<div class="ob"><div class="ot">Spoken language</div><input type="hidden" id="o_lang" value="${esc(val)}"><div class="seg" role="group" aria-label="Spoken language">${near.map(([k, m]) =>
+    `<button type="button" data-seg="o_lang" data-v="${esc(k)}" aria-pressed="${k === val}">${esc(langName(k))}<small>${k === "en" ? "Default" : m.state === "ready" ? "Ready" : m.state === "downloading" ? "Downloading" : `Adds ${esc(m.size_mb)} MB once`}</small></button>`).join("")}</div>
+    ${far.length ? `<select id="o_lang_more" aria-label="Another spoken language" style="margin-top:8px"><option value="">Another language…</option>${far.map(([k, m]) => `<option value="${esc(k)}">${esc(langName(k))} (adds ${esc(m.size_mb)} MB once)</option>`).join("")}</select>` : ""}</div>`;
 }
 function setLang(v) {   // when the creator is changed in the add bar, their language comes with them
   const i = $("#o_lang"); if (!i || !speechLangs()[v]) return;
   i.value = v; i.parentElement.querySelectorAll("[data-seg]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+  const more = $("#o_lang_more"); if (more) more.value = [...more.options].some(o => o.value === v) ? v : "";
 }
+document.addEventListener("change", e => { if (e.target.id === "o_lang_more" && e.target.value) setLang(e.target.value); });
+document.addEventListener("change", async e => {
+  const lang = e.target.dataset?.speechLang; if (!lang) return;
+  try { await send("/api/speech/choice", {lang, model: e.target.value}, "PUT"); toast(`${langName(lang)} now uses ${e.target.selectedOptions[0].textContent}.`, "ok"); }
+  finally { S.status = await api("/api/status"); await drawSettings(); }
+});
 document.addEventListener("change", e => { if (e.target.id === "o_creator") setLang(S.creators.find(x => x.id === e.target.value)?.lang || "en"); });
 const CAP_LOOK = {bounce:{font:"'Archivo Black'", hl:"#FFFF00", up:true}, hype:{font:"Anton", hl:"#FF3C3C", up:true}, clean:{font:"Poppins", hl:"#6BD7FF", up:false, w:800}};
 function capPrev(k) {
@@ -3661,7 +3671,8 @@ document.addEventListener("click", e => {
   if (!e.target.closest(".pick") || e.target.closest(".pick-new")) closePicks();
   const sg = e.target.closest("[data-seg]");
   if (sg && !sg.disabled) { $("#" + sg.dataset.seg).value = sg.dataset.v;
-    sg.parentElement.querySelectorAll("[data-seg]").forEach(b => b.setAttribute("aria-pressed", String(b === sg))); return; }
+    sg.parentElement.querySelectorAll("[data-seg]").forEach(b => b.setAttribute("aria-pressed", String(b === sg)));
+    if (sg.dataset.seg === "o_lang" && $("#o_lang_more")) $("#o_lang_more").value = ""; return; }
   const st = e.target.closest("[data-step]");
   if (st) { const i = $("#" + st.dataset.step), s = Number(i.step) || 1, d = Number(st.dataset.d);
     const v = Math.min(Number(i.max), Math.max(Number(i.min), (Number(i.value) || 0) + d * s)); i.value = v; }
@@ -5901,12 +5912,19 @@ async function drawSettings() {
     }
     if (tab === "speech") {
       const r = await api("/api/speech");
-      body.innerHTML = `<section class="set-sec"><h2>Speech models</h2><p class="help">PeakCut writes down what is said in a video with a speech model that runs on this computer, one per language. English is always here. Add another language to clip videos spoken in it, then choose that language when adding a video, or on a creator's Setup.</p>
-        <div class="speech-list">${r.models.map(m => `<div class="speech-row"><div class="speech-info"><b>${esc(langName(m.lang))}</b><span class="sub">${esc(m.size_mb)} MB · ${esc(m.credit)}</span>
+      const names = ls => ls.length > 6 ? `${ls.length} languages: ${ls.map(l => speechLangs()[l]?.label || l).join(", ")}` : ls.map(l => langName(l)).join(", ");
+      const mname = id => r.models.find(m => m.id === id)?.name || id;
+      body.innerHTML = `<section class="set-sec"><h2>Speech models</h2><p class="help">PeakCut writes down what is said in a video with a speech model that runs on this computer. Parakeet English is always here. Download a model to clip videos spoken in its languages, then choose the language when adding a video, or on a creator's Setup. Some models hear many languages; when two models hear the same language, pick which one is used below.</p>
+        <div class="speech-list">${r.models.map(m => `<div class="speech-row"><div class="speech-info"><b>${esc(m.name)}${m.default ? ` <span class="sub">· Default</span>` : ""}</b><span>${esc(m.note)}</span>
+            <span class="sub">${esc(names(m.langs))}</span><span class="sub">${esc(m.size_mb)} MB · ${esc(m.credit)}</span>
+            ${m.state === "ready" && m.used_for.length && m.used_for.length < m.langs.length ? `<span class="sub">Used for ${esc(names(m.used_for))}</span>` : ""}
+            ${m.state === "ready" && !m.used_for.length ? `<span class="sub">Not used right now: another model is picked for its languages.</span>` : ""}
             ${m.state === "downloading" ? `<div class="bar"><i style="width:${m.percent}%"></i></div>` : ""}${m.error && m.state === "missing" ? `<span class="sub" style="color:var(--bad)">The last download failed. Check the internet connection and try again.</span>` : ""}</div>
-          <div class="row">${m.state === "ready" ? `<span class="pill ok">${ic("check")}Ready</span>${m.default ? "" : `<button class="btn sm ghost" data-act="speechdel" data-v="${esc(m.lang)}">${ic("trash")}Remove</button>`}`
+          <div class="row">${m.state === "ready" ? `<span class="pill ok">${ic("check")}Ready</span>${m.default ? "" : `<button class="btn sm ghost" data-act="speechdel" data-v="${esc(m.id)}" data-n="${esc(m.name)}">${ic("trash")}Remove</button>`}`
             : m.state === "downloading" ? `<span class="pill">Downloading ${esc(m.percent)}%</span>`
-            : `<button class="btn sm" data-act="speechget" data-v="${esc(m.lang)}">${ic("down")}Download</button>`}</div></div>`).join("")}</div></section>`;
+            : `<button class="btn sm" data-act="speechget" data-v="${esc(m.id)}">${ic("down")}Download</button>`}</div></div>`).join("")}</div></section>
+        ${r.choices.length ? `<section class="set-sec"><h2>Which model hears each language</h2><p class="help">These languages are heard by more than one downloaded model. New videos use the one picked here.</p>
+          ${r.choices.map(c => `<label class="f">${esc(langName(c.lang))}<select data-speech-lang="${esc(c.lang)}">${c.options.map(o => `<option value="${esc(o)}"${o === c.using ? " selected" : ""}>${esc(mname(o))}</option>`).join("")}</select></label>`).join("")}</section>` : ""}`;
       clearTimeout(S.speechTimer);
       if (r.models.some(m => m.state === "downloading")) S.speechTimer = setTimeout(() => { if (S.stab === "speech" && $("#sform")) drawSettings(); }, 1500);
       else if (S.speechTimer) { S.speechTimer = null; S.status = await api("/api/status"); }
@@ -6325,7 +6343,7 @@ document.addEventListener("click", async e => {
       return;
     }
     if (a === "speechget" || a === "speechdel") {
-      if (a === "speechdel" && !await ask(`Remove the ${langName(d.v)} speech model?`, "Videos in that language can't be clipped until it's downloaded again. Clips already made stay.", "Remove", true)) return;
+      if (a === "speechdel" && !await ask(`Remove the ${d.n || d.v} speech model?`, "Videos in its languages can't be clipped until it's downloaded again, unless another model hears them. Clips already made stay.", "Remove", true)) return;
       b.disabled = true;
       try { await send("/api/speech/" + encodeURIComponent(d.v), {}, a === "speechget" ? "POST" : "DELETE"); }
       finally { S.status = await api("/api/status"); await drawSettings(); }

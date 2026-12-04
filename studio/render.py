@@ -22,11 +22,50 @@ STYLES = {
 }
 HOOK = {"font": "Poppins ExtraBold", "size": 96, "ink": "14100E", "box": "FFFFFF", "pad_x": 36, "pad_y": 22, "radius": 26,
         "max_w": 900}
-# Urdu and Hindi in their own script: drawn with these whatever the style's font (its letters are Latin only), a
+# Urdu, Hindi and Russian in their own script: drawn with these whatever the style's font (its letters are Latin only), a
 # whole line at a time so the caption engine joins the letters and runs Urdu right to left
-SCRIPT_FONTS = {"ur": ("Noto Nastaliq Urdu", "NotoNastaliqUrdu-Bold.ttf", 1.3), "hi": ("Noto Sans Devanagari", "NotoSansDevanagari-Bold.ttf", 1.05)}
+SCRIPT_FONTS = {"ur": ("Noto Nastaliq Urdu", "NotoNastaliqUrdu-Bold.ttf", 1.3), "hi": ("Noto Sans Devanagari", "NotoSansDevanagari-Bold.ttf", 1.05),
+                "ru": ("Noto Sans ExtraBold", "NotoSans-ExtraBold.ttf", 1.0)}
 FONT_FILES = {**templates.FONTS, **{n: f for n, f, _ in SCRIPT_FONTS.values()}}
 CAP_MAX_W = 960   # captions never run wider than this, whatever is said
+# Has every Latin letter (Polish, Czech, Romanian, Latvian...) and Cyrillic: used for captions or a heading whose
+# style font lacks one of its letters, which would otherwise come out of some other font and overlap its neighbours
+WIDE_FONT = "Noto Sans ExtraBold"
+
+
+def _cmap(d: bytes, at: int) -> set:
+    """The characters a font file has (its Unicode character map, formats 4 and 12)."""
+    import struct
+    got = set()
+    for i in range(struct.unpack(">H", d[at + 2: at + 4])[0]):
+        pid, eid, off = struct.unpack(">HHI", d[at + 4 + 8 * i: at + 12 + 8 * i])
+        if pid not in (0, 3):
+            continue
+        t = at + off
+        fmt = struct.unpack(">H", d[t: t + 2])[0]
+        if fmt == 4:
+            n = struct.unpack(">H", d[t + 6: t + 8])[0] // 2
+            ends = struct.unpack(f">{n}H", d[t + 14: t + 14 + 2 * n])
+            starts = struct.unpack(f">{n}H", d[t + 16 + 2 * n: t + 16 + 4 * n])
+            deltas = struct.unpack(f">{n}h", d[t + 16 + 4 * n: t + 16 + 6 * n])
+            ro_at = t + 16 + 6 * n
+            ros = struct.unpack(f">{n}H", d[ro_at: ro_at + 2 * n])
+            for k in range(n):
+                for c in range(starts[k], ends[k] + 1):
+                    if c == 0xFFFF:
+                        continue
+                    if ros[k]:          # the glyph number is looked up in a list; 0 there means no glyph
+                        g_at = ro_at + 2 * k + ros[k] + 2 * (c - starts[k])
+                        if struct.unpack(">H", d[g_at: g_at + 2])[0] == 0:
+                            continue
+                    elif (c + deltas[k]) & 0xFFFF == 0:
+                        continue
+                    got.add(c)
+        elif fmt == 12:
+            for k in range(struct.unpack(">I", d[t + 12: t + 16])[0]):
+                a, b, _g = struct.unpack(">III", d[t + 16 + 12 * k: t + 28 + 12 * k])
+                got.update(range(a, b + 1))
+    return got
 
 
 class _Font:
@@ -48,6 +87,13 @@ class _Font:
         self.cap = struct.unpack(">h", d[o + 88: o + 90])[0] or int(self.upm * 0.7)
         self.path = str(path)
         self._pil = {}
+        self.chars = _cmap(d, tables[b"cmap"])
+
+    def has(self, text) -> bool:
+        """Does this font have every letter, digit and punctuation mark in the text (as written and in capitals)?"""
+        import unicodedata
+        return all(ord(ch) in self.chars for ch in set(str(text) + str(text).upper())
+                   if ch.isalnum() or unicodedata.category(ch).startswith("P"))
 
     @classmethod
     def get(cls, name):
@@ -315,7 +361,8 @@ def _round_box(x0, y0, x1, y1, r):
             f"l {n(x0)} {n(y0 + r)} b {n(x0)} {n(y0)} {n(x0)} {n(y0)} {n(x0 + r)} {n(y0)}")
 
 
-_SCRIPT_RANGES = {"ur": re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]"), "hi": re.compile(r"[\u0900-\u097F]")}
+_SCRIPT_RANGES = {"ur": re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]"), "hi": re.compile(r"[\u0900-\u097F]"),
+                  "ru": re.compile(r"[\u0400-\u04FF]")}
 
 
 def _in_script(text, script) -> bool:
@@ -351,8 +398,8 @@ def _placed(groups, places, start):
 
 def build_ass(words, start, end, hook, style_name, highlight, hook_y, cap_y, note="", info=None, show_hook=True, hook_look=None,
               script="", places=None) -> str:
-    """style_name: a template's caption settings (dict), or one of the old style names. script: "ur" or "hi" when the
-    captions are in Urdu or Hindi script. places: where the captions go over time, when the layout changes."""
+    """style_name: a template's caption settings (dict), or one of the old style names. script: "ur", "hi" or "ru" when the
+    captions are in Urdu, Hindi or Cyrillic (Russian) script. places: where the captions go over time, when the layout changes."""
     st = _cap_style(style_name)
     if script in SCRIPT_FONTS:
         name, _f, grow = SCRIPT_FONTS[script]
@@ -360,7 +407,11 @@ def build_ass(words, start, end, hook, style_name, highlight, hook_y, cap_y, not
         # the heading keeps its own font and design: the script's font only when the heading itself is written in it
         if _in_script(hook, script):
             hook_look = dict(hook_look or templates.clean_look({})["hook"], font=name, upper=False)
-    words = [dict(w, s=w["s"] - CAPTION_LEAD, e=w["e"] - CAPTION_LEAD) for w in words]
+    elif not _Font.get(st["font"]).has(" ".join(w["w"] for w in words)):
+        st["font"] = WIDE_FONT
+    if hook and not _Font.get((hook_look or HOOK)["font"]).has(hook):
+        hook_look = dict(hook_look or templates.clean_look({})["hook"], font=WIDE_FONT)
+    words =[dict(w, s=w["s"] - CAPTION_LEAD, e=w["e"] - CAPTION_LEAD) for w in words]
     strong = {_key(h) for h in highlight if _key(h)}
     head = f"""[Script Info]
 ScriptType: v4.00+
