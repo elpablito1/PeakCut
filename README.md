@@ -25,48 +25,88 @@ creator's live stream and clip the highlights while the stream is still running.
 
 ## Quick start
 
-You need Python 3.10 or newer and `ffmpeg`. On Windows: `winget install Gyan.FFmpeg`. On a Mac: `brew install ffmpeg`.
-On Linux: `sudo apt install ffmpeg`. PeakCut finds it by itself and tells you in the dashboard if it is missing.
+There are two ways to run PeakCut on your own computer. Both give the same app at http://127.0.0.1:8765.
+
+| | Python | Docker |
+|---|---|---|
+| Good for | Everyday use, the app icon, automatic updates | Trying it out without installing Python or ffmpeg |
+| You install | [Python 3.11+](https://www.python.org/downloads/) (3.10 works), `ffmpeg`, `git` | [Docker Desktop](https://www.docker.com/products/docker-desktop/), `git` |
+| Speed | Uses every core directly | A little slower on Windows and Mac |
+
+Either way you also need a key for an AI service (see [Choose your AI](#choose-your-ai)); Gemini has a free plan.
+
+### 1. Pick a folder
 
 Put PeakCut in a short folder that stays put: `C:\peakcut` on Windows, `~/peakcut` on a Mac or Linux. Not inside a
 temporary folder or an AI assistant's workspace: those get cleaned up, and on Windows a folder that deep stops the
 speech model from loading (Windows can't open files whose full path is over 260 characters). If an AI assistant
 installs it for you, it should ask you where to put it first ([AGENTS.md](AGENTS.md) tells it to).
 
-On Windows:
+### 2a. Run with Python
 
-```bash
-git clone <this repository> C:\peakcut
-```
+Install `ffmpeg` first. Windows: `winget install Gyan.FFmpeg`. Mac: `brew install ffmpeg`. Linux:
+`sudo apt install ffmpeg python3-venv`. PeakCut finds `ffmpeg` by itself and says so in the dashboard if it is missing.
 
-```bash
+PeakCut gets its own virtual environment (a `.venv` folder inside PeakCut), so its libraries never mix with
+other Python programs on your computer. There is no need to "activate" it: the commands below call its Python
+directly.
+
+**Windows** (PowerShell):
+
+```powershell
+git clone https://github.com/elpablito1/PeakCut.git C:\peakcut
 cd C:\peakcut
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m studio.server
 ```
 
-On a Mac or Linux:
+**Mac or Linux:**
 
 ```bash
-git clone <this repository> ~/peakcut
-```
-
-```bash
+git clone https://github.com/elpablito1/PeakCut.git ~/peakcut
 cd ~/peakcut
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m studio.server
 ```
+
+Next time, only the last two lines are needed: go to the folder and start the server. Stop it with `Ctrl+C`.
+**Settings → App** can also add a PeakCut icon that starts it and opens it in its own window.
+
+### 2b. Or run with Docker
+
+Start Docker Desktop, then:
 
 ```bash
-pip install -r requirements.txt
+git clone https://github.com/elpablito1/PeakCut.git ~/peakcut
+cd ~/peakcut
+docker compose -f docker-compose.local.yml up -d --build
 ```
 
-Start the server:
+On Windows, clone into `C:\peakcut` instead. The first build takes a few minutes. This runs one container with
+no sign-in, reachable from this computer only. Your videos, clips, settings and speech models are kept in the `data`
+folder inside PeakCut, so they survive rebuilds. An optional `.env` file (copy [`.env.example`](.env.example)) is
+read too.
 
-```bash
-python -m studio.server
-```
+| To... | Run, in the PeakCut folder |
+|---|---|
+| See what it is doing | `docker compose -f docker-compose.local.yml logs -f` |
+| Stop it | `docker compose -f docker-compose.local.yml down` |
+| Start it again | `docker compose -f docker-compose.local.yml up -d` |
 
-The first start downloads the speech model by itself (about 480 MB, once).
+It starts again by itself when Docker Desktop starts, until you stop it. For a server other people can reach, use
+`docker-compose.yml` instead: see [Deploy](#deploy).
 
-Open http://127.0.0.1:8765. There is no sign-in: it opens straight into the dashboard. Open the **AI** page (the AI card at the bottom of the sidebar), choose
-your AI service, paste your key and press **Save and test** (see [Choose your AI](#choose-your-ai)).
+### 3. First steps
+
+1. Open http://127.0.0.1:8765. There is no sign-in: it opens straight into the dashboard.
+2. The first start downloads the English speech model by itself (about 480 MB, once). Videos wait until it is here.
+3. Open the **AI** page (the AI card at the bottom of the sidebar), choose your AI service, paste your key and press
+   **Save and test**.
+4. Paste a video link on the home page and press **Make clips**.
+5. For videos in other languages, download their speech model in **Settings → Speech models**
+   (see [Videos in other languages](#videos-in-other-languages)).
 
 ## Choose your AI
 
@@ -146,8 +186,10 @@ everything. An account is an admin only when the database says so. No email addr
 can change a role. Do it on the machine that runs PeakCut:
 
 ```bash
-python -m studio.admin grant you@example.com
+.venv/bin/python -m studio.admin grant you@example.com
 ```
+
+(With Docker on a server: `docker compose exec app python -m studio.admin grant you@example.com`.)
 
 `revoke` and `list` work the same way. The admin dashboard is at `/admin` and answers "not found" to everyone else.
 
@@ -159,7 +201,8 @@ python -m studio.admin grant you@example.com
 | `studio/ai.py` | The only file that talks to an AI service. Add a provider here |
 | `web/` | The pages: landing, sign-in, the app, the admin dashboard (plain HTML, CSS and JavaScript, no build step) |
 | `tests/` | Tests that run against a throwaway copy of the app |
-| `deploy/`, `Dockerfile`, `docker-compose.yml` | One-server deployment with PostgreSQL and automatic HTTPS |
+| `Dockerfile`, `docker-compose.local.yml` | PeakCut in Docker on your own computer |
+| `deploy/`, `docker-compose.yml` | One-server deployment with PostgreSQL and automatic HTTPS |
 
 Video work is done with `ffmpeg` and `yt-dlp`. Speech is transcribed with `sherpa-onnx` and NVIDIA's Parakeet
 model (English) and FastConformer Arabic model, both released by NVIDIA under the Creative Commons Attribution 4.0
@@ -185,16 +228,25 @@ With a git install, press **Update now** on the notice in the dashboard, or swit
 automatically** (off by default). It waits until nothing is recording or being made, and keeps the old version if the
 new one can't start. To do it by hand instead:
 
-PeakCut checks GitHub once a minute while it runs. When a newer version is out, the dashboard shows a notice
-within a minute or two (no restart needed), with what changed
-and how to update: ask your AI coding assistant to do it (the notice has a sentence to paste), or run
-`git pull && pip install -r requirements.txt` in the PeakCut folder and restart it (with Docker:
-`git pull && docker compose up -d --build`). Your `.env`, keys and clips are not touched. Only the two commit ids
-are sent to GitHub; set `PEAKCUT_UPDATE_CHECK=0` to turn the check off.
+PeakCut checks this fork on GitHub (`elpablito1/PeakCut`) once a minute while it runs. When a newer version is out,
+the dashboard shows a notice within a minute or two (no restart needed), with what changed and how to update: ask
+your AI coding assistant to do it (the notice has a sentence to paste), or stop PeakCut and run, in its folder:
+
+| Installed with | Update by hand |
+|---|---|
+| Python, Windows | `git pull` then `.venv\Scripts\python -m pip install -r requirements.txt`, then start it again |
+| Python, Mac or Linux | `git pull` then `.venv/bin/python -m pip install -r requirements.txt`, then start it again |
+| Docker on your computer | `git pull` then `docker compose -f docker-compose.local.yml up -d --build` |
+| Docker on a server | `git pull` then `docker compose up -d --build` |
+
+Your `.env`, keys and clips are not touched. Only the two commit ids are sent to GitHub; set
+`PEAKCUT_UPDATE_CHECK=0` to turn the check off, or `PEAKCUT_UPDATE_REPO=owner/name` to follow another copy.
 
 ## Deploy
 
-[DEPLOY.md](DEPLOY.md) walks through a single server with Docker: the app, PostgreSQL, and Caddy for HTTPS.
+To run PeakCut on a server for other people, [DEPLOY.md](DEPLOY.md) walks through a single server with Docker: the
+app, PostgreSQL, sign-in switched on, and Caddy for HTTPS. (For your own computer, see
+[Run with Docker](#2b-or-run-with-docker) instead.)
 
 ```bash
 docker compose up -d --build
@@ -213,8 +265,10 @@ docker compose up -d --build
 ## Tests
 
 ```bash
-python tests/run.py
+.venv/bin/python tests/run.py
 ```
+
+(On Windows: `.venv\Scripts\python tests/run.py`.)
 
 This starts a copy of the app on a spare port with an empty temporary data folder, runs the permission, abuse and
 queue tests against it, then removes it. It needs no keys and never touches real data.

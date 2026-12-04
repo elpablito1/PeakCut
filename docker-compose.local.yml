@@ -1,0 +1,25 @@
+# PeakCut on your own computer with Docker: one container, no database server, no domain, no sign-in.
+# Start it:   docker compose -f docker-compose.local.yml up -d --build
+# Then open:  http://127.0.0.1:8765
+# Videos, clips, settings and speech models are kept in the data folder next to this file, so nothing is lost
+# when the container is rebuilt. For a server other people can reach, use docker-compose.yml (see DEPLOY.md).
+services:
+  peakcut:
+    build: .
+    image: peakcut-app:latest
+    restart: unless-stopped
+    env_file:
+      - path: .env          # optional: your AI key and other settings (copy .env.example to .env)
+        required: false
+    environment:
+      # these win over .env, so a server .env can't turn this into something else by accident
+      PEAKCUT_ACCOUNTS: "0"                        # no sign-in: you are the owner
+      PEAKCUT_PUBLIC_URL: http://127.0.0.1:8765
+      PEAKCUT_DATA: /data
+      DATABASE_URL: ""                             # a small database file inside the data folder (SQLite)
+      PEAKCUT_TRUST_PROXY: "0"
+    # Reachable from this computer only. Sign-in is off, so never open this port to other machines.
+    ports: ["127.0.0.1:8765:8765"]
+    volumes:
+      - ./data:/data
+      - ./.git:/app/.git:ro                        # only to tell which version is running, for the update notice

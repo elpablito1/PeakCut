@@ -20,6 +20,9 @@ are there, and only then offer to delete the old folder. Never delete anything w
 ## Run and test
 
 - Run: `python -m studio.server` (settings from `.env`; see `.env.example`). Needs Python 3.10+ and `ffmpeg`.
+  Install into a virtual environment in the PeakCut folder (`python -m venv .venv`, then `.venv/bin/python` or
+  `.venv\Scripts\python` for every command), as the README's Quick start does. Docker on one's own computer:
+  `docker compose -f docker-compose.local.yml up -d --build`.
 - The English speech model (about 480 MB) downloads by itself on first start; `python -m studio.fetch_model` gets it
   ahead of time. Other spoken languages (Arabic, about 107 MB; Russian, about 172 MB) download only when asked for,
   in Settings → Speech models or with `python -m studio.fetch_model ar` (a language or a model name).

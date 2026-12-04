@@ -28,7 +28,7 @@ import httpx
 
 from . import config
 
-REPO = (config.env("PEAKCUT_UPDATE_REPO") or "haziqahmedqasmi/peakcut").strip().strip("/")
+REPO = (config.env("PEAKCUT_UPDATE_REPO") or "elpablito1/PeakCut").strip().strip("/")   # this fork: updates come from here
 BRANCH = (config.env("PEAKCUT_UPDATE_BRANCH") or "main").strip()
 ON = config.env("PEAKCUT_UPDATE_CHECK", "1") != "0" and bool(re.fullmatch(r"[\w.\-]+/[\w.\-]+", REPO))
 EVERY = 60
@@ -123,8 +123,18 @@ def check(force: bool = False):
         _state["result"] = {"current": here[:7], "latest": top[:7], "behind": got[0] if got else None,
                             "notes": got[1] if got else [], "url": f"https://github.com/{REPO}/commits/{BRANCH}",
                             # the new files are already in the folder (git pull was run): only a restart is left
-                            "restart": on_disk == top}
+                            "restart": on_disk == top,
+                            # how to run this same Python by hand (a virtual environment's own, if PeakCut runs in one)
+                            "py": _own_python()}
         return _state["result"]
+
+
+def _own_python() -> str:
+    """The Python running PeakCut, as typed in the PeakCut folder: .venv/bin/python for one inside it, else python."""
+    try:
+        return str(Path(sys.executable).resolve().relative_to(config.ROOT.resolve()))
+    except ValueError:
+        return "python"
 
 
 def latest():
