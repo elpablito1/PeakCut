@@ -346,6 +346,11 @@ answer2["now"] = {"start": 8.0, "end": 30.0, "language": "en", "spoken": "hi", "
 g = brain.listen((b"x", "audio/ogg"), None, 40.0, 8.0, 30.0, 15, 60, retime=lambda lang: asked.append(lang) or hindi)
 check("Hindi: the exact words said, each in Roman letters (Hinglish) on its own moment",
       (asked, " ".join(w["w"] for w in g["words"]), [w["s"] for w in g["words"]], g["lang"]), (["hi"], "bhai kya hai", [10.0, 10.4, 10.8], "hi"))
+asked[:] = []
+answer2["now"] = {"start": 8.0, "end": 30.0, "language": "es", "spoken": "es", "phrases": spanish}
+g = brain.listen((b"x", "audio/ogg"), None, 40.0, 8.0, 30.0, 15, 60, [dict(w, start=w["s"], end=w["e"]) for w in exact],
+                 retime=lambda lang: asked.append(lang) or exact, local_lang="es")
+check("Spanish heard by a local Spanish model needs no extra timing call (its times are exact)", asked, [])
 check("English needs no extra timing call", (asked.clear(), answer2.update(now={"start": 8.0, "end": 30.0, "spoken": "en", "phrases": whole}),
       brain.listen((b"x", "audio/ogg"), None, 40.0, 8.0, 30.0, 15, 60, retime=lambda lang: asked.append(lang) or exact), asked)[-1], [])
 check("captions that should be English but came out Hinglish are spotted", (brain.looks_hinglish([{"w": x} for x in "bhai ye kya hai yaar dekho".split()]),

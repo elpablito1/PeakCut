@@ -956,10 +956,11 @@ def can_listen() -> bool:
 
 
 def listen(audio: tuple, pcm, dur: float, a: float, b: float, min_len: int, max_len: int, local=(), near=False,
-           title: str = "", why: str = "", hook: str = "", retime=None, spoken: str = "", heading=True) -> dict:
+           title: str = "", why: str = "", hook: str = "", retime=None, spoken: str = "", heading=True,
+           local_lang: str = "en") -> dict:
     """The AI hears this stretch of audio (bytes, type): the exact cut and the captions, from the sound itself.
     `pcm` is the same audio as 16 kHz samples, to put the cut in a quiet moment; `local` the local transcript's
-    words for it, for word timing. Times are seconds into this audio. Raises if the answer can't be used, or
+    words for it, for word timing, heard by the local model for `local_lang`. Times are seconds into this audio. Raises if the answer can't be used, or
     if the AI in use can't listen (see can_listen): the caller then keeps the cut and the local transcript."""
     if not can_listen():
         raise RuntimeError("The AI service in use can't listen to audio.")
@@ -1003,8 +1004,10 @@ def listen(audio: tuple, pcm, dur: float, a: float, b: float, min_len: int, max_
     clean = lambda v: re.sub(r"[^a-z\-]", "", str(v or "").lower())[:8]                    # noqa: E731
     lang = clean(out.get("spoken")) or clean(out.get("language")) or clean(spoken)
     timing, own = list(local), None
-    if retime and lang and not lang.startswith("en"):
-        try:                                          # the local model only knows English: exact times for other languages
+    # The local words' times are exact for the language its model hears (English, or the language of a downloaded
+    # model). Another language spoken needs the extra timing request, which sends the sound again.
+    if retime and lang and not lang.startswith("en") and lang.split("-")[0] != (local_lang or "").split("-")[0]:
+        try:
             exact = retime(lang.split("-")[0])
             if exact and lang.startswith(("hi", "ur")):
                 # Hindi and Urdu captions are Hinglish: the exact words said, each spelled in Roman letters on its own
