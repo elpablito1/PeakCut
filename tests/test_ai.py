@@ -171,6 +171,18 @@ check("a 404 that is not about a model is not called an unknown model",
 check("quota is still quota", "limit" in explained('HTTP 429 {"error": {"status": "RESOURCE_EXHAUSTED"}}'))
 ai.httpx.get, ai.httpx.post = real_get, real_post_fn
 
+# a cheaper model for small jobs, picked in the dashboard
+ai.save("openai", "gpt-6.1-terra", "", "test-key-123456", "gpt-6-luna")
+check("the small-jobs model goes first, the main model stays behind it",
+      ai.fix_models() == ["gpt-6-luna", "gpt-6.1-terra"] and ai.models() == ["gpt-6.1-terra"], str(ai.fix_models()))
+check("the page is told which one was picked", ai.public()["fix_models"] == ["gpt-6-luna"])
+ai.remove_key()
+check("removing the key keeps the small-jobs model", ai.public()["fix_models"] == ["gpt-6-luna"])
+ai.save("openai", "gpt-6.1-terra", "", "test-key-123456", "")
+check("none picked: the main model does the small jobs too", ai.fix_models() == ["gpt-6.1-terra"])
+check("GPT-6's smallest size (luna) is offered first, like nano and mini",
+      sorted(["gpt-6.2-sol", "gpt-5.4-mini", "gpt-6-luna", "gpt-6.1-terra"], key=ai._rank) == ["gpt-6-luna", "gpt-5.4-mini", "gpt-6.1-terra", "gpt-6.2-sol"])
+
 print("ALL PASSED" if not fails else f"{len(fails)} failed")
 import shutil  # noqa: E402
 db.engine.dispose()

@@ -118,26 +118,38 @@ def public() -> dict:
     """What the settings page may see. The key itself never leaves the server: only whether there is one, and
     its last four characters so the owner can tell which key it is."""
     c = current()
-    return {"provider": c["provider"], "models": c["models"], "base_url": c["base_url"], "has_key": bool(c["key"]),
+    return {"provider": c["provider"], "models": c["models"], "fix_models": _dashboard_fix(), "base_url": c["base_url"], "has_key": bool(c["key"]),
             "key_hint": c["key"][-4:] if len(c["key"]) >= 12 else "", "ready": ready(), "label": label(),
             "saved_here": bool(_from_dashboard().get("provider")),
             "providers": [{"id": k, "label": v[0], "address": v[1], "needs_key": k not in NO_KEY, "key_url": v[3], "example": v[4]}
                           for k, v in PROVIDERS.items()]}
 
 
-def save(provider_id: str, model_ids, address: str = "", new_key=None) -> dict:
+def _model_list(ids) -> list:
+    if isinstance(ids, str):
+        ids = ids.split(",")
+    ms = [str(m).strip()[:120] for m in (ids or []) if str(m).strip()][:5]
+    if any(not re.fullmatch(r"[\w.\-:/@]+", m) for m in ms):
+        raise ValueError("A model id has letters, digits and . - : / only.")
+    return ms
+
+
+def _dashboard_fix() -> list:
+    """The model for small jobs picked in the dashboard, or nothing (then .env's, or the main model, is used)."""
+    d = _from_dashboard()
+    return [str(m) for m in d.get("fix_models") or []] if d.get("provider") else []
+
+
+def save(provider_id: str, model_ids, address: str = "", new_key=None, fix_ids=None) -> dict:
     """Save the choice made in the dashboard. `new_key` None keeps the key that is already there (the page never
-    has it to send back); an empty string removes it."""
+    has it to send back); an empty string removes it. `fix_ids`: a cheaper model for small jobs like proofreading
+    captions; empty means the main model does them too."""
     p = ALIASES.get(str(provider_id or "").strip().lower(), str(provider_id or "").strip().lower())
     if p not in PROVIDERS:
         raise ValueError("Choose one of the AI services in the list.")
-    if isinstance(model_ids, str):
-        model_ids = model_ids.split(",")
-    ms = [str(m).strip()[:120] for m in (model_ids or []) if str(m).strip()][:5]
+    ms, fix = _model_list(model_ids), _model_list(fix_ids)
     if not ms:
         raise ValueError("Enter the model to use.")
-    if any(not re.fullmatch(r"[\w.\-:/@]+", m) for m in ms):
-        raise ValueError("A model id has letters, digits and . - : / only.")
     address = str(address or "").strip().rstrip("/")[:300]
     if address and not re.fullmatch(r"https?://[^\s]+", address):
         raise ValueError("The address has to start with http:// or https://")
@@ -150,7 +162,7 @@ def save(provider_id: str, model_ids, address: str = "", new_key=None) -> dict:
     with _lock:
         f = _file()
         tmp = f.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"provider": p, "models": ms, "base_url": address, "key": k}), encoding="utf-8")
+        tmp.write_text(json.dumps({"provider": p, "models": ms, "fix_models": fix, "base_url": address, "key": k}), encoding="utf-8")
         try:
             os.chmod(tmp, 0o600)        # the key is only for whoever runs the server
         except OSError:
@@ -166,7 +178,8 @@ def remove_key() -> dict:
     with _lock:
         f = _file()
         tmp = f.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"provider": c["provider"], "models": c["models"], "base_url": c["base_url"], "key": ""}), encoding="utf-8")
+        tmp.write_text(json.dumps({"provider": c["provider"], "models": c["models"], "fix_models": _dashboard_fix(),
+                                   "base_url": c["base_url"], "key": ""}), encoding="utf-8")
         tmp.replace(f)
         _saved["at"] = None
         _checked.clear()
@@ -265,8 +278,9 @@ def _rank(model_id: str):
     low = model_id.lower()
     parts = set(re.split(r"[-_/:.@\s]+", low))             # whole name parts: "gemini" must not count as "mini"
     unfinished = bool(parts & {"preview", "exp", "experimental", "beta", "alpha"})
-    cheap = 0 if "flash-lite" in low or parts & {"mini", "haiku", "nano", "small", "instant", "lite", "8b"} else \
-        1 if parts & {"flash", "fast", "turbo"} else 2
+    # OpenAI's GPT-6 names its sizes luna (smallest), terra and sol instead of nano and mini
+    cheap = 0 if "flash-lite" in low or parts & {"mini", "haiku", "nano", "small", "instant", "lite", "8b", "luna"} else \
+        1 if parts & {"flash", "fast", "turbo", "terra"} else 2
     nums = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", low)[:2]] or [0.0]
     return (unfinished, cheap, [-n for n in nums], low)
 
@@ -496,8 +510,10 @@ def audio_models() -> list:
 
 
 def fix_models() -> list:
-    """The models for small, simple jobs like proofreading captions (PEAKCUT_AI_FIX_MODELS), else the usual ones."""
-    return (_env_list("PEAKCUT_AI_FIX_MODELS") if _env_is_current() else []) or models()
+    """The models for small, simple jobs like proofreading captions: picked in the dashboard, else
+    PEAKCUT_AI_FIX_MODELS, else the usual ones. The usual ones stay behind them, in case the cheap one fails."""
+    fix = _dashboard_fix() or (_env_list("PEAKCUT_AI_FIX_MODELS") if _env_is_current() else [])
+    return list(dict.fromkeys(fix + models())) if fix else models()
 
 
 def fix_thinking() -> str:

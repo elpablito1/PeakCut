@@ -5084,7 +5084,7 @@ async function drawAiKey() {
   if (!S.status.user?.is_admin) { box.innerHTML = ""; return; }
   let k;
   try { k = S.ai = await api("/api/ai"); } catch { return; }
-  S.aiF = {provider: k.provider || k.providers[0].id, main: k.models[0] || "", backup: k.models[1] || "", list: null, err: "",
+  S.aiF = {provider: k.provider || k.providers[0].id, main: k.models[0] || "", backup: k.models[1] || "", fix: k.fix_models?.[0] || "", list: null, err: "",
            busy: false, typing: false, gone: "", q: ""};
   aiFormDraw();
   aiFind();
@@ -5154,6 +5154,7 @@ function aiFormDraw() {
       ${address ? `<label class="f">Address<input id="ai_base" value="${esc(aiSaved() ? k.base_url || "" : "")}" placeholder="${esc(pv.address || "http://127.0.0.1:1234/v1")}" spellcheck="false"></label>` : `<input id="ai_base" type="hidden" value="">`}
       ${pv.needs_key ? `<div class="f"><span>Key</span><span class="ai-keybox"><input id="ai_key" type="password" autocomplete="off" spellcheck="false" aria-label="Key" class="${saved ? "ai-saved" : ""}" placeholder="${esc(keyPh)}" title="${saved ? "A key is saved. Paste a new one to replace it." : ""}">${saved ? `<button type="button" class="ai-remove" data-act="airemove">Remove</button>` : ""}</span></div>` : `<input id="ai_key" type="hidden" value="">`}
       <div class="f" id="ai_pick"></div>
+      <div class="f" id="ai_fix" title="Proofreading captions and other small jobs. A cheaper model here costs less; the main model takes over if it fails."></div>
       <button class="btn primary" data-act="aisave">Save</button>
     </div>
     <div id="ai_check" class="ai-check" aria-live="polite"></div></div>`;
@@ -5174,6 +5175,9 @@ function aiPickDraw() {
     : `<span>Model</span>${aiDrop("model", f.main || (f.busy ? "Checking…" : f.list ? "Choose a model" : "Paste your key first"),
         f.list?.length ? [...f.list.map((m, i) => [m, m, i === 0 ? "Recommended" : ""]), ["__type", "Other (type it)…"]] : [], f.main)}`;
   const mv = $("#ai_model"); if (mv) mv.value = [f.main, f.backup].filter(Boolean).join(", ");
+  const fx = $("#ai_fix");     // only from a list: the cheap model has to be one the key can use
+  if (fx) fx.innerHTML = typing || !f.list?.length ? "" : `<span>Model for small jobs</span>${aiDrop("fix", f.fix || "Same as the main model",
+    [["", "Same as the main model"], ...f.list.map((m, i) => [m, m, i === 0 ? "Recommended" : ""])], f.fix)}`;
 }
 let aiFindTimer = 0, aiFindN = 0;
 function aiFindSoon() { clearTimeout(aiFindTimer); aiFindTimer = setTimeout(aiFind, 600); }
@@ -5191,6 +5195,7 @@ async function aiFind() {
       if (f.main && !f.list.includes(f.main)) { f.gone = f.main; f.main = ""; }
       if (!f.main) f.main = f.list[0];
       if (f.backup && !f.list.includes(f.backup)) f.backup = "";
+      if (f.fix && !f.list.includes(f.fix)) f.fix = "";
     }
   } catch (e) {
     if (n !== aiFindN) return;
@@ -6329,9 +6334,11 @@ document.addEventListener("click", async e => {
         if (d.v === S.aiF.provider) return;
         const back = d.v === S.ai.provider;
         Object.assign(S.aiF, {provider: d.v, list: null, err: "", gone: "", typing: d.v === "custom",
-                              main: back ? S.ai.models[0] || "" : "", backup: back ? S.ai.models[1] || "" : ""});
+                              main: back ? S.ai.models[0] || "" : "", backup: back ? S.ai.models[1] || "" : "",
+                              fix: back ? S.ai.fix_models?.[0] || "" : ""});
         aiFormDraw(); return aiFind();
       }
+      if (d.k === "fix") { S.aiF.fix = d.v; return aiPickDraw(); }
       if (d.v === "__type") { S.aiF.typing = true; S.aiF.main = ""; aiPickDraw(); return $("#ai_model_type")?.focus(); }
       S.aiF.main = d.v; S.aiF.gone = ""; if (S.aiF.backup === d.v) S.aiF.backup = "";
       return aiPickDraw();
@@ -6340,7 +6347,7 @@ document.addEventListener("click", async e => {
     if (a === "aisave" || a === "aitest") {
       b.disabled = true;
       try {
-        if (a === "aisave") await send("/api/ai", {provider: $("#ai_provider").value, models: $("#ai_model").value, base_url: $("#ai_base").value, key: $("#ai_key").value}, "PUT");
+        if (a === "aisave") await send("/api/ai", {provider: $("#ai_provider").value, models: $("#ai_model").value, fix_models: S.aiF.fix || "", base_url: $("#ai_base").value, key: $("#ai_key").value}, "PUT");
         let ok = null, why = "";
         try { ok = await send("/api/ai/test"); } catch (err) { why = err.message; }
         S.status = await api("/api/status"); drawShell(); await drawAiKey(); loadUsage();

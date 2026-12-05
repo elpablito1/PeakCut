@@ -1200,5 +1200,8 @@ uiLang.add({
   "Custom (OpenAI-compatible)": "Свой (совместимый с OpenAI)",
   "Key": "Ключ",
   "What's new": "Что нового",
-  "Add AI key": "Добавить ключ ИИ"
+  "Add AI key": "Добавить ключ ИИ",
+  "Model for small jobs": "Модель для простых задач",
+  "Same as the main model": "Та же, что основная",
+  "Proofreading captions and other small jobs. A cheaper model here costs less; the main model takes over if it fails.": "Вычитка субтитров и другие простые задачи. Модель подешевле обойдётся дешевле; если она не справится, их возьмёт основная."
 });
