@@ -820,7 +820,7 @@ def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layo
         fc = cam_filter(cam, layout, fg_h, crop, frame)
     else:
         fc = _filter(layout, fg_h, face).replace("[0:v]", "[0:v]" + crop, 1)
-    fc += f"[v0]ass={name}.ass:fontsdir=f[v1]"
+    fc += f"[v0]ass=filename={name}.ass:fontsdir=f[v1]"
     logo = extras.get("logo")
     if logo and Path(logo.get("path", "")).is_file():
         args, scale, at = _logo(logo, n)
