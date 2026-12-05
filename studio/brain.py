@@ -103,9 +103,17 @@ ARABIC_NOTE = ("- The transcript is in Arabic letters. Speakers often mix in Eng
                "words they are.\n")
 
 
+CYRILLIC = re.compile(r"[Ѐ-ӿ]")
+CYRILLIC_NOTE = ("- The transcript is in Cyrillic letters. Speakers often mix in English words and gaming slang, which the "
+                 "speech model writes in Cyrillic letters (\"ульта\" is \"ult\", \"клатч\" is \"clutch\", \"изи\" is "
+                 "\"easy\", \"рил\" is \"real\"): read them as the words they are.\n")
+
+
 def _rules(min_len, max_len, transcript: str) -> str:
-    """The rules and the transcript, with a note about English words in Arabic letters when the speech is in Arabic script."""
-    note = ARABIC_NOTE if len(ARABIC_SCRIPT.findall(transcript)) > 40 else ""
+    """The rules and the transcript, with a note about English words written in the speech's own letters when the
+    speech is in Arabic or Cyrillic script."""
+    note = (ARABIC_NOTE if len(ARABIC_SCRIPT.findall(transcript)) > 40
+            else CYRILLIC_NOTE if len(CYRILLIC.findall(transcript)) > 40 else "")
     return RULES.format(min_len=min_len, max_len=max_len, transcript=transcript, language=note)
 
 

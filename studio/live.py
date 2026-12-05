@@ -127,6 +127,11 @@ def follow_campaign(c: dict):
     if s:
         s.job["campaign"] = c.get("campaign_use") or ""
         s.settings = creators.settings_for(c, s.job["campaign"])
+        from . import fetch_model
+        lang = c.get("lang")       # the spoken language too, from the next stretch of speech, once its model is here
+        if fetch_model.known(lang) and lang != s.job.get("lang") and (transcribe.REMOTE or fetch_model.ready(lang)):
+            s.job["lang"] = lang
+            creators.log(c["id"], f"The recording now listens for {fetch_model.label(lang)}")
         if hasattr(s, "regroup"):
             s.regroup()
         jobs.save(s.job)
