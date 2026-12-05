@@ -61,7 +61,7 @@ class Answer(io.BytesIO):
         self.headers = {"Content-Length": str(len(data))}
 
 
-def fake_open(url, timeout=None):
+def fake_open(url, timeout=None, context=None):
     downloads.append(url)
     model = next(k for k, m in fetch_model.MODELS.items() if m["url"] == url)
     return Answer(ARCHIVES[model] + (b"changed" if model in tampered else b""))

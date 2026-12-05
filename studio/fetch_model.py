@@ -12,6 +12,7 @@ of time.)"""
 import hashlib
 import json
 import shutil
+import ssl
 import sys
 import tarfile
 import threading
@@ -184,10 +185,21 @@ def resolve(name: str):
     return name if name in MODELS else model_for(name) if known(name) else None
 
 
+def _ssl_context() -> ssl.SSLContext:
+    """Use the computer's own certificates and certifi's bundle too, so HTTPS works even when the system store is missing roots."""
+    ctx = ssl.create_default_context()
+    try:
+        import certifi
+        ctx.load_verify_locations(cafile=certifi.where())
+    except (ImportError, OSError):
+        pass
+    return ctx
+
+
 def _save(model: str, dest) -> str:
     """Save the archive to dest, giving up if the connection goes quiet for WAIT seconds. Returns its SHA-256."""
     st, digest = state[model], hashlib.sha256()
-    with urllib.request.urlopen(MODELS[model]["url"], timeout=WAIT) as r, open(dest, "wb") as f:
+    with urllib.request.urlopen(MODELS[model]["url"], timeout=WAIT, context=_ssl_context()) as r, open(dest, "wb") as f:
         total, got = int(r.headers.get("Content-Length") or 0), 0
         while chunk := r.read(1 << 20):
             f.write(chunk)
