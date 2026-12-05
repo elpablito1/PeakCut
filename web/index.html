@@ -1223,6 +1223,10 @@ input.cmp-q{width:220px;height:34px}
 /* ---------- sidebar suggestions when there are no creators yet */
 .sug-hint{font-size:11.5px;color:var(--frame-dim);padding:0 10px 4px;line-height:1.35}
 .nav-item+.sug-hint{margin-top:10px}
+.sug-toggle{display:flex;align-items:center;gap:4px;width:100%;border:0;background:none;text-align:left;font:inherit;font-size:11.5px;cursor:pointer;transition:color .15s ease}
+.sug-toggle:hover{color:var(--frame-text)}
+.sug-toggle svg{width:11px;height:11px;flex:none;transform:rotate(-90deg)}
+.sug-toggle.open svg{transform:none}
 .nav-item.sug .sb-tag{margin-left:auto}
 .nav-item.sug .sug-add{flex:none;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;background:rgba(255,255,255,.08);color:var(--frame-text)}
 .nav-item.sug .sb-tag+.sug-add{margin-left:6px}
@@ -2946,7 +2950,12 @@ function dzSuggest() {
   if (S.creators.length >= 3) return "";          // three streamers in: the space is theirs, suggestions stay on Live now
   const fam = (Array.isArray(S.dz.fam) ? S.dz.fam : []).filter(r => !dzMine(r)).slice(0, 5);
   if (!fam.length) return "";
-  return `<p class="sug-hint">${S.creators.length ? "Suggested for you" : "Popular streamers: tap a name to watch, + to add"}</p>` + fam.map(r => {
+  // with streamers of their own, the suggestions sit folded under their heading until opened (remembered here)
+  const open = !S.creators.length || localStorage.getItem("peakcut_sug_open") === "1";
+  const head = S.creators.length
+    ? `<button class="sug-hint sug-toggle${open ? " open" : ""}" data-act="sugtoggle" aria-expanded="${open}">${ic("caret")}<span>Suggested for you</span></button>`
+    : `<p class="sug-hint">Popular streamers: tap a name to watch, + to add</p>`;
+  return head + (open ? fam : []).map(r => {
     S.dz.index.set(r.key, r);
     const pic = r.pic ? `<img class="avatar${r.live ? " ring" : ""}" src="${esc(r.pic)}" alt="">` : `<span class="avatar${r.live ? " ring" : ""}">${esc(r.name[0].toUpperCase())}</span>`;
     return `<div class="nav-item sug" role="button" tabindex="0" data-act="dzpeek" data-k="${esc(r.key)}" title="${r.live ? "Watch" : "See"} ${esc(r.name)}">${pic}
@@ -6497,6 +6506,7 @@ document.addEventListener("click", async e => {
     if (a === "chmain") return saveChannels(creator().channels, creator().channels[d.p]);
     if (a === "dzfollow") return dzFollow(b, d.k);
     if (a === "dzpeek") return dzPeek(d.k);
+    if (a === "sugtoggle") { localStorage.setItem("peakcut_sug_open", b.classList.contains("open") ? "0" : "1"); return drawShell(); }
     if (a === "dzadd") return void await dzAdd(b, d.k);
     if (a === "cpopen") { $("#formdlg").open && $("#formdlg").close(); return go("campaigns", d.k); }
     if (a === "cpmine") {
