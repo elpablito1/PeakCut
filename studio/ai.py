@@ -561,6 +561,16 @@ def word_times(audio: tuple, lang: str = "", timeout: float = 180):
     return found, sent, wrote
 
 
+def _gemini_text(data):
+    """The text in a Gemini answer, or "" when the model answered without any: a safety block, or an
+    answer cut off before it began, leaves no candidates, no content, or no parts."""
+    cands = data.get("candidates") or []
+    if not cands:
+        return ""
+    parts = (cands[0].get("content") or {}).get("parts") or []
+    return "".join(p.get("text", "") for p in parts)
+
+
 def see(prompt: str, image: bytes, timeout: float | None = None) -> tuple[str, int, int]:
     """Ask one model about one picture: (the answer as text, tokens in, tokens out).
 
@@ -581,7 +591,7 @@ def see(prompt: str, image: bytes, timeout: float | None = None) -> tuple[str, i
         if r.status_code != 200:
             _fail(r, model)
         data = r.json()
-        text = "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
+        text = _gemini_text(data)
         u = data.get("usageMetadata", {})
         sent = int(u.get("promptTokenCount") or 0)
         return text, sent, max(0, int(u.get("totalTokenCount") or 0) - sent)
@@ -605,7 +615,8 @@ def see(prompt: str, image: bytes, timeout: float | None = None) -> tuple[str, i
     if r.status_code != 200:
         _fail(r, model)
     data = _openai_body(r)
-    text = (data["choices"][0]["message"].get("content") or "")
+    choices = data.get("choices") or []
+    text = ((choices[0].get("message") or {}).get("content") or "") if choices else ""
     u = data.get("usage") or {}
     return text, int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0)
 
@@ -644,8 +655,10 @@ def _gemini(model, prompt, schema, timeout=None, temperature=0.4, images=None, a
     u = data.get("usageMetadata", {})
     sent = int(u.get("promptTokenCount") or 0)
     wrote = max(0, int(u.get("totalTokenCount") or 0) - sent)    # the answer, and any thinking counted with it
+    text = _gemini_text(data)
+    if not text.strip():
+        raise Unreadable("The AI answered without any text. It may have blocked this video.", sent, wrote)
     try:
-        text = "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
         parsed = _parse(text) if used_plain else json.loads(text)
     except (KeyError, IndexError, TypeError, ValueError, AIError) as e:
         raise Unreadable("The AI's answer could not be read.", sent, wrote) from e
@@ -721,7 +734,12 @@ def _openai(model, prompt, schema, timeout=None, temperature=0.4, images=None):
         _fail(r, model)
     data = _openai_body(r)
     u = data.get("usage") or {}
-    return _parse(data["choices"][0]["message"].get("content")), int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0)
+    sent, wrote = int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0)
+    choices = data.get("choices") or []
+    content = ((choices[0].get("message") or {}).get("content") or "") if choices else ""
+    if not content.strip():       # a thinking model can spend its tokens and still say nothing: they still count
+        raise Unreadable("The AI answered without any text. It may have blocked this video.", sent, wrote)
+    return _parse(content), sent, wrote
 
 
 def _anthropic(model, prompt, schema, timeout=None, temperature=0.4, images=None):
