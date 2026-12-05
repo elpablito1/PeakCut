@@ -1229,6 +1229,45 @@ def _facecam(job) -> list | None:
     return job["facecam"]
 
 
+class HandedToLive(Exception):
+    """A pasted link turned out to be a live stream: it is now being recorded and clipped live instead."""
+
+
+def _start_live_from_link(job, url, meta) -> str:
+    """Start live clipping for a pasted live-stream link, the same as pressing Start recording on a creator.
+    The creator is found by name (or made, named after the channel) and the options chosen for this video,
+    the spoken language too, become its clip settings. Returns the creator id. (Pull request #83 of the original.)"""
+    from . import live
+    name = (meta.get("uploader") or "").strip() or "Live stream"
+    o = job["options"]
+    wanted = {k: o[k] for k in ("min_len", "max_len", "max_clips", "style", "layout", "captions", "hook_text",
+                                 "description_text", "lang") if o.get(k) not in (None, "")}
+    if job.get("game"):
+        wanted["game"] = job["game"]
+    c = creators.get(job["creator"]) if job.get("creator") else None
+    if not c:
+        c = next((x for x in creators.all_creators() if x["name"].strip().lower() == name.lower()), None)
+    if not c:
+        c = creators.create({"name": name, "channel": url, **wanted})
+        creators.log(c["id"], "Made from a pasted live link")
+    else:
+        c = creators.update(c["id"], wanted)
+    if live.active_for(c["id"]):
+        raise RuntimeError(f"{c['name']} is already being recorded and clipped live. Open the streamer to watch it.")
+    try:
+        live.start_session(c, url)
+    except ValueError as e:
+        raise RuntimeError(str(e))
+    creators.log(c["id"], f"Live clipping started from a pasted link: {meta.get('title') or url}")
+    try:
+        from . import notices
+        notices.add(job.get("user"), "clips", "Live clipping started", f"{c['name']}: {meta.get('title') or 'live stream'}",
+                    f"/app/creators/{c['id']}")
+    except Exception:  # noqa: BLE001 - the recording runs without the notice
+        pass
+    return c["id"]
+
+
 def _run_job(job):
     from concurrent.futures import ThreadPoolExecutor
     d = Path(job["dir"])
@@ -1279,8 +1318,7 @@ def _run_job(job):
         if ((o["range_end"] or meta["duration"]) - (o["range_start"] or 0)) > config.MAX_VIDEO_HOURS * 3600:
             raise RuntimeError(f"That is longer than {config.MAX_VIDEO_HOURS:g} hours. Choose a shorter part of it under Options.")
         if meta["is_live"]:
-            raise RuntimeError("This link is a live stream, so it would never finish downloading. Open the creator, "
-                               "put this link under Setup, and press Start recording instead.")
+            raise HandedToLive(_start_live_from_link(job, src["url"], meta))
         _set(job, title=meta["title"], uploader=meta["uploader"], duration=meta["duration"])
         if not job.get("thumb") and media.save_thumb(d, url=src["url"]):
             _set(job, thumb=True)
@@ -1586,6 +1624,8 @@ def _worker(quick_only=False):
                 if c.get("status") in ("queued", "rendering"):
                     c.update(status="dropped", error=None)        # not made: gone, not shown as a failed clip
             _set(job, status="error", error=CANCELLED, stage="Cancelled", _final=True)
+        except HandedToLive:
+            delete(job["id"])     # the live recording takes its place, so the empty video card goes away
         except Exception as e:  # noqa: BLE001
             (Path(job["dir"]) / "error.log").write_text(traceback.format_exc(), encoding="utf-8")
             if kind == "job":

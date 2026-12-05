@@ -55,6 +55,7 @@ def main() -> int:
                 ("saving a video when Windows says busy", ["tests/test_jobsave.py"]),
                 ("your own big text on the clips", ["tests/test_bigtext.py"]),
                 ("Twitch emotes in place of emoji", ["tests/test_emotes.py"]),
+                ("a pasted live link starts live clipping", ["tests/test_live_link.py"]),
                 ("hashtags made without an AI", ["tests/test_hashtags.py"]),
                 ("big uploads in pieces", ["tests/test_upload_parts.py", BASE]),
                 ("AI services", ["tests/test_ai.py"]),

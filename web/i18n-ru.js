@@ -375,6 +375,8 @@ uiLang.add({
   "It will play here once PeakCut is on its domain, or open PeakCut at localhost instead of {}.": "Будет воспроизводиться здесь, когда PeakCut будет на своём домене, или откройте PeakCut через localhost вместо {}.",
   "It will play here once PeakCut is on its domain, or open PeakCut by its name (for example localhost) instead of the number {}.": "Будет воспроизводиться здесь, когда PeakCut будет на своём домене, или откройте PeakCut по имени (например, localhost), а не по числовому адресу {}.",
   "Open at localhost": "Открыть через localhost",
+  "Live clipping started": "Запущена нарезка эфира",
+  "{} is already being recorded and clipped live. Open the streamer to watch it.": "{} уже записывается и нарезается в эфире. Откройте стримера, чтобы посмотреть.",
   "It won't be tried again.": "Повторных попыток не будет.",
   "Its logo, text and hashtags go on that streamer's clips.": "Её логотип, текст и хэштеги будут на клипах этого стримера.",
   "Its {} stay unless you tick the box.": "Его {} останутся, если не отметить галочку.",
