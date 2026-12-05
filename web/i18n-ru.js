@@ -373,6 +373,8 @@ uiLang.add({
   "It stops running until you open it again from its icon. Scheduled posts and auto-recording wait until then.": "Он перестанет работать, пока вы снова не откроете его значком. Запланированные публикации и автозапись подождут.",
   "It was planned for {}.": "Было запланировано на {}.",
   "It will play here once PeakCut is on its domain, or open PeakCut at localhost instead of {}.": "Будет воспроизводиться здесь, когда PeakCut будет на своём домене, или откройте PeakCut через localhost вместо {}.",
+  "It will play here once PeakCut is on its domain, or open PeakCut by its name (for example localhost) instead of the number {}.": "Будет воспроизводиться здесь, когда PeakCut будет на своём домене, или откройте PeakCut по имени (например, localhost), а не по числовому адресу {}.",
+  "Open at localhost": "Открыть через localhost",
   "It won't be tried again.": "Повторных попыток не будет.",
   "Its logo, text and hashtags go on that streamer's clips.": "Её логотип, текст и хэштеги будут на клипах этого стримера.",
   "Its {} stay unless you tick the box.": "Его {} останутся, если не отметить галочку.",
