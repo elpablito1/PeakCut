@@ -146,10 +146,10 @@ def split_hook(hook: str):
     return re.sub(r"\s{2,}", " ", EMOJI.sub("", text)).strip(), EMOJI.findall(text)[:2]
 
 
-def emoji_png(ch: str, path: Path, px: int) -> bool:
-    """One emoji as a see-through picture, px wide: from the emoji folder when it has this one, else drawn from the
-    emoji font. False when there is neither (the emoji is then left out)."""
-    own = _emoji_file(ch)
+def emoji_png(ch: str, path: Path, px: int, own: Path = None) -> bool:
+    """One emoji as a see-through picture, px wide: the channel's emote in its place (own) or the emoji folder's
+    picture when there is one, else drawn from the emoji font. False when there is neither (the emoji is left out)."""
+    own = own or _emoji_file(ch)
     if own:
         try:
             from PIL import Image
@@ -809,7 +809,7 @@ def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layo
         last, n = "vl", n + 1
     for i, e in enumerate(info["emoji"]):
         png = work / f"{name}.e{i}.png"
-        if emoji_png(e["ch"], png, e["size"]):
+        if emoji_png(e["ch"], png, e["size"], (extras.get("emotes") or {}).get(e["ch"])):
             more += ["-loop", "1", "-i", png.name]
             fc += (f";[{n}:v]format=rgba,fade=t=in:st=0:d=0.16:alpha=1[e{i}];"
                    f"[{last}][e{i}]overlay={e['x']}:{e['y']}:shortest=1[ve{i}]")
