@@ -116,7 +116,7 @@ try:
 except ValueError:
     check("a bad word is still refused with ValueError", True)
 check("a good value still works, and a big one is clamped to the limit",
-      jobs.clean_options({"quality": 720}) == {"quality": 720} and jobs.clean_options({"quality": 99999}) == {"quality": 1080})
+      jobs.clean_options({"quality": 720}) == {"quality": 720} and jobs.clean_options({"quality": 99999}) == {"quality": jobs.LIMITS["quality"][1]})
 jobs._jobs["overflow-test"] = {"id": "overflow-test", "clips": [{"id": "c1", "start": 0.0, "end": 30.0}]}
 for changes, name in [({"start": 1e999}, "a start of 1e999"), ({"end": 10 ** 400}, "an end of 10**400")]:
     try:
