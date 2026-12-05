@@ -152,14 +152,25 @@ def emoji_png(ch: str, path: Path, px: int, own: Path = None) -> bool:
     own = own or _emoji_file(ch)
     if own:
         try:
-            from PIL import Image
-            im = Image.open(own).convert("RGBA")
-            box = im.getbbox()
-            im = im.crop(box) if box else im
-            side = max(im.size)
-            sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))
-            sq.paste(im, ((side - im.width) // 2, (side - im.height) // 2))
-            sq.resize((px, px), Image.LANCZOS).save(path)
+            from PIL import Image, ImageSequence
+            frames, times = [], []
+            with Image.open(own) as pic:
+                for fr in ImageSequence.Iterator(pic):
+                    times.append(fr.info.get("duration") or 50)
+                    frames.append(fr.convert("RGBA"))
+            boxes = [b for b in (im.getbbox() for im in frames) if b]   # one cut for every frame, so it doesn't jump about
+            box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)) if boxes else None
+            out = []
+            for im in frames:
+                im = im.crop(box) if box else im
+                side = max(im.size)
+                sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+                sq.paste(im, ((side - im.width) // 2, (side - im.height) // 2))
+                out.append(sq.resize((px, px), Image.LANCZOS))
+            if len(out) > 1:                                       # an animated PNG, looped over the clip by ffmpeg
+                out[0].save(path, save_all=True, append_images=out[1:], duration=times, loop=0)
+            else:
+                out[0].save(path)
             return True
         except Exception:  # noqa: BLE001 - a broken picture: the font draws it instead
             pass
@@ -810,7 +821,10 @@ def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layo
     for i, e in enumerate(info["emoji"]):
         png = work / f"{name}.e{i}.png"
         if emoji_png(e["ch"], png, e["size"], (extras.get("emotes") or {}).get(e["ch"])):
-            more += ["-loop", "1", "-i", png.name]
+            from PIL import Image
+            with Image.open(png) as im:
+                moving = getattr(im, "n_frames", 1) > 1
+            more += (["-f", "apng", "-ignore_loop", "0"] if moving else ["-loop", "1"]) + ["-i", png.name]
             fc += (f";[{n}:v]format=rgba,fade=t=in:st=0:d=0.16:alpha=1[e{i}];"
                    f"[{last}][e{i}]overlay={e['x']}:{e['y']}:shortest=1[ve{i}]")
             last, n = f"ve{i}", n + 1

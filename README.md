@@ -15,7 +15,8 @@ This is a fork of [haziqahmedqasmi/PeakCut](https://github.com/haziqahmedqasmi/P
 - **Captions in the right letters.** Russian, Ukrainian and Bulgarian stay in Cyrillic, Russian can be chosen as
   the caption language, and captions fall back to a font that has every letter, so none shows up as a box.
 - **Twitch emotes on the big text.** On clips from Twitch, the heading's emoji becomes the channel's own emote with
-  the same feeling (💀 becomes KEKW, 💔 Sadge), from Twitch, BetterTTV, 7TV and FrankerFaceZ. No extra AI tokens.
+  the same feeling (💀 becomes KEKW, 💔 Sadge), from Twitch, BetterTTV, 7TV and FrankerFaceZ; moving emotes move.
+  No extra AI tokens.
 - **The dashboard in Russian.** Settings → Language switches the pages between English and Russian (it starts in
   Russian when the browser is set to Russian).
 - **Fewer AI tokens.** When a downloaded model already hears a clip's language, the sound is no longer sent to the

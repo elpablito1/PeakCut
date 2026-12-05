@@ -40,5 +40,11 @@ out = Path(os.environ["PEAKCUT_DATA"]) / "out.png"
 check("the emote is drawn in the emoji's square, not stretched",
       render.emoji_png("💔", out, 60, pic) and Image.open(out).size == (60, 60) and Image.open(out).getpixel((30, 5))[3] == 0)
 
+moving = Path(os.environ["PEAKCUT_DATA"]) / "m.png"
+Image.new("RGBA", (64, 64), (255, 0, 0, 255)).save(moving, save_all=True, duration=[80, 80],
+                                                   append_images=[Image.new("RGBA", (64, 64), (0, 0, 255, 255))], loop=0)
+out2 = Path(os.environ["PEAKCUT_DATA"]) / "out2.png"
+check("a moving emote keeps its frames", render.emoji_png("😂", out2, 60, moving) and Image.open(out2).n_frames == 2)
+
 print("ALL PASSED" if not fails else f"{len(fails)} failed")
 sys.exit(1 if fails else 0)

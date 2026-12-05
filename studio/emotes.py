@@ -122,22 +122,31 @@ def pick(ch: str, have: dict, seed: str = ""):
 
 
 def picture(url: str) -> Path:
-    """The emote's picture on disk (one still frame), downloaded once. None when it can't be had."""
-    f = DIR / "img" / (hashlib.md5(url.encode()).hexdigest() + ".png")
+    """The emote's picture on disk, downloaded once: a moving emote keeps every frame (an animated PNG, which ffmpeg
+    can loop with its see-through parts). None when it can't be had."""
+    f = DIR / "img" / (hashlib.md5(url.encode()).hexdigest() + "-a.png")
     if f.is_file():
         return f
     try:
         import io
         import httpx
-        from PIL import Image
+        from PIL import Image, ImageSequence
         r = httpx.get(url, headers=UA, timeout=15, follow_redirects=True)
         r.raise_for_status()
         if len(r.content) > 5_000_000:
             return None
         im = Image.open(io.BytesIO(r.content))
-        im.seek(getattr(im, "n_frames", 1) // 2)   # a moving emote: its middle frame (the first is often blank)
+        frames, times = [], []
+        for fr in ImageSequence.Iterator(im):
+            times.append(max(20, int(fr.info.get("duration") or 50)))
+            frames.append(fr.convert("RGBA"))
+            if len(frames) >= 200:                  # about ten seconds of animation is plenty for a loop
+                break
         f.parent.mkdir(parents=True, exist_ok=True)
-        im.convert("RGBA").save(f)
+        if len(frames) > 1:
+            frames[0].save(f, save_all=True, append_images=frames[1:], duration=times, loop=0)
+        else:
+            frames[0].save(f)
         return f
     except Exception:  # noqa: BLE001 - the emoji is drawn instead
         return None
