@@ -765,6 +765,12 @@ def _openai(model, prompt, schema, timeout=None, temperature=0.4, images=None):
     body = {"model": model, "messages": [{"role": "user", "content": content}], "stream": False}
     # Most services accept these two extras; a few models refuse one of them, so they are dropped on a refusal.
     extras = [{"temperature": temperature, "response_format": {"type": "json_object"}}, {"response_format": {"type": "json_object"}}, {}]
+    if provider() in LOCAL_THINKERS:
+        # A model on this machine that "thinks" first (Qwen 3, DeepSeek R1...) can spend its whole answer allowance
+        # thinking and send back nothing. Thinking is switched off and the answer gets plenty of room; a server that
+        # refuses these settings is simply asked again without them.
+        room = {"max_tokens": LOCAL_ANSWER_TOKENS, "reasoning_effort": "none", "think": False}
+        extras = [{**room, **e} for e in extras[:2]] + extras
     r = None
     budget = timeout or 180
     # Only a live call (one that passes its own short timeout) waits for a slot on Ollama; an ordinary video never does.
@@ -791,11 +797,24 @@ def _openai(model, prompt, schema, timeout=None, temperature=0.4, images=None):
     data = _openai_body(r)
     u = data.get("usage") or {}
     sent, wrote = int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0)
-    choices = data.get("choices") or []
-    content = ((choices[0].get("message") or {}).get("content") or "") if choices else ""
-    if not content.strip():       # a thinking model can spend its tokens and still say nothing: they still count
+    first = (data.get("choices") or [{}])[0]
+    content = _without_thinking((first.get("message") or {}).get("content"))
+    if not content:               # a thinking model can spend its tokens and still say nothing: they still count
+        if first.get("finish_reason") == "length" and provider() in LOCAL_THINKERS:
+            raise Unreadable("The model ran out of room before it answered (it may be a model that thinks first). "
+                             "Choose a model that doesn't, such as qwen2.5 or llama3.1, on the AI page.", sent, wrote)
         raise Unreadable("The AI answered without any text. It may have blocked this video.", sent, wrote)
     return _parse(content), sent, wrote
+
+
+LOCAL_THINKERS = {"ollama", "lmstudio"}
+LOCAL_ANSWER_TOKENS = 8192
+
+
+def _without_thinking(text) -> str:
+    """The answer without a model's written-out thinking (<think>...</think>), which some local models put first."""
+    text = re.sub(r"(?is)<think>.*?</think>", "", str(text or ""))
+    return re.sub(r"(?is)^.*</think>", "", text).strip()
 
 
 def _anthropic(model, prompt, schema, timeout=None, temperature=0.4, images=None):
