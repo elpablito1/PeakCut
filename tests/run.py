@@ -115,7 +115,8 @@ def main() -> int:
                 ("the app icon and the updated message", ["tests/test_app_icon.py"]),
                 ("no working AI key, no clipping", ["tests/test_need_key.py"]),
                 ("clip timestamps stay in order before ffmpeg runs", ["tests/test_clip_timestamps.py"]),
-                ("a clip starts where it was cut, not on a repeated frame", ["tests/test_clip_start.py"])]
+                ("a clip starts where it was cut, not on a repeated frame", ["tests/test_clip_start.py"]),
+                ("one clip out of a long HLS video (Twitch)", ["tests/test_hls_section.py"])]
         for name, args in runs:
             print(f"\n=== {name} ===", flush=True)
             r = subprocess.run([sys.executable, *args], cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
