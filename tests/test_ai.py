@@ -345,6 +345,11 @@ check("PEAKCUT_LOCAL_AI_SLOTS and PEAKCUT_LOCAL_AI_ANSWER_SECS are read in confi
       settings(PEAKCUT_LOCAL_AI_SLOTS="2", PEAKCUT_LOCAL_AI_ANSWER_SECS="20") == ["2", "20.0"])
 check("OLLAMA_NUM_PARALLEL sizes the slots when PeakCut's own setting is not given", settings(OLLAMA_NUM_PARALLEL="6")[:1] == ["6"])
 
+# the AI's camera box, written in percent, in parts of one or in tenths of a percent (#63 of the original)
+check("the camera box is read whichever scale the AI used",
+      brain._face_box_parts([42, 10, 20, 30]) == brain._face_box_parts([0.42, 0.1, 0.2, 0.3])
+      == brain._face_box_parts([420, 100, 200, 300]) == (0.42, 0.1, 0.2, 0.3) and brain._face_box_parts([90, 90, 50, 50]) is None)
+
 print("ALL PASSED" if not fails else f"{len(fails)} failed")
 import shutil  # noqa: E402
 db.engine.dispose()
