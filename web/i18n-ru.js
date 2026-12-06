@@ -376,6 +376,8 @@ uiLang.add({
   "It will play here once PeakCut is on its domain, or open PeakCut by its name (for example localhost) instead of the number {}.": "Будет воспроизводиться здесь, когда PeakCut будет на своём домене, или откройте PeakCut по имени (например, localhost), а не по числовому адресу {}.",
   "Open at localhost": "Открыть через localhost",
   "Live clipping started": "Запущена нарезка эфира",
+  "Twitch emotes on the big text": "Эмоуты Twitch в верхнем тексте",
+  "On clips from Twitch, the channel's own emotes (KEKW, Sadge...) in place of emoji, on about every other clip.": "В клипах с Twitch — эмоуты самого канала (KEKW, Sadge...) вместо эмодзи, примерно в каждом втором клипе.",
   "{} is already being recorded and clipped live. Open the streamer to watch it.": "{} уже записывается и нарезается в эфире. Откройте стримера, чтобы посмотреть.",
   "It won't be tried again.": "Повторных попыток не будет.",
   "Its logo, text and hashtags go on that streamer's clips.": "Её логотип, текст и хэштеги будут на клипах этого стримера.",

@@ -46,5 +46,12 @@ Image.new("RGBA", (64, 64), (255, 0, 0, 255)).save(moving, save_all=True, durati
 out2 = Path(os.environ["PEAKCUT_DATA"]) / "out2.png"
 check("a moving emote keeps its frames", render.emoji_png("😂", out2, 60, moving) and Image.open(out2).n_frames == 2)
 
+check("every other clip: clip001 and clip003, not clip002",
+      [emotes.every_other(f"clip00{i}") for i in (1, 2, 3)] == [True, False, True])
+check("a heading without an emoji gets one by the kind of moment",
+      emotes.CATEGORY["funny"] == "😂" and emotes.pick(emotes.CATEGORY["funny"], have, "clip001")[0] in ("KEKW", "OMEGALUL", "LULW"))
+from studio import creators  # noqa: E402
+check("the switch is on for every streamer unless turned off", creators.DEFAULTS["twitch_emotes"] is True)
+
 print("ALL PASSED" if not fails else f"{len(fails)} failed")
 sys.exit(1 if fails else 0)

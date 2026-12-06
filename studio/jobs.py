@@ -872,7 +872,15 @@ def render_one(job, clip, words):
         need, got_h = int((job.get("options") or {}).get("quality") or 1080), int(job.get("height") or 0)
         clip["soft"] = bool(got_h and need > 1080 and got_h < need / 2)     # e.g. a 720p video with a zoomed-in cam
         # the heading's emoji drawn as the channel's own Twitch emote with the same feeling (💀 -> KEKW), when it has one
-        swap = emotes.for_clip(render.split_hook(local.get("hook") or "")[1], emotes.login_of(job, who), clip["id"])
+        # (unless turned off for this streamer). A heading without one gets one on every other clip, by the kind of moment.
+        login = emotes.login_of(job, who) if (who or {}).get("twitch_emotes", True) else ""
+        moji = render.split_hook(local.get("hook") or "")[1]
+        add = emotes.CATEGORY.get(clip.get("category"))
+        if (login and not moji and add and local.get("hook") and emotes.every_other(clip["id"])
+                and not (job.get("options") or {}).get("hook_text")):
+            moji = [add]
+            local["hook"] = local["hook"] + " " + add if emotes.for_clip(moji, login, clip["id"]) else local["hook"]
+        swap = emotes.for_clip(render.split_hook(local.get("hook") or "")[1], login, clip["id"])
         if swap:
             extras = {**(extras or {}), "emotes": swap}
         out = render.render_clip(src, d / "clips", clip["id"], local, near, job["width"], job["height"], extras=extras)

@@ -34,7 +34,16 @@ MOODS = {
     "🤡": ["Clueless", "Copium", "Pepega", "4Head"], "🫡": ["o7", "peepoSalute", "Salute"], "🙏": ["Prayge", "PrayBee"],
     "😈": ["Kappa", "peepoGiggles"], "🥹": ["peepoHappy", "FeelsStrongMan", "FeelsOkayMan", "PepeHands"],
 }
+# A heading the AI wrote without an emoji gets one on every other clip, picked by what kind of moment it is (the AI
+# already says that for every clip, so this costs nothing), and only when the channel has an emote for it.
+CATEGORY = {"funny": "😂", "fail": "😭", "clutch": "🔥", "rage": "😤", "shock": "😱", "take": "👀", "story": "👀"}
 _lock = threading.Lock()
+
+
+def every_other(clip_id: str) -> bool:
+    """Every other clip of a video or stream: clip001, clip003... (by the number in its id)."""
+    n = re.sub(r"\D", "", str(clip_id))
+    return (int(n) if n else int(hashlib.md5(str(clip_id).encode()).hexdigest(), 16)) % 2 == 1
 
 
 def login_of(job: dict, creator: dict = None) -> str:

@@ -4332,6 +4332,7 @@ function drawCreatorForm() {
     <div class="card"><h2>Clips</h2>
       <div class="fields"><div class="f">Style${tplChip("cf_tpl", tplOf(c.template) ? c.template : S.tpl.default, {k: "template"})}</div>
         <label class="sw span"><input type="checkbox" data-k="captions" ${c.captions === false ? "" : "checked"}>Generate captions</label>
+        <label class="sw span"><input type="checkbox" data-k="twitch_emotes" ${c.twitch_emotes === false ? "" : "checked"}><span>Twitch emotes on the big text<small>On clips from Twitch, the channel's own emotes (KEKW, Sadge...) in place of emoji, on about every other clip.</small></span></label>
         <label class="f">Game<input data-k="game" value="${esc(c.game || "")}" placeholder="Read from the title"><small class="sub" style="font-weight:400">Left empty, the game is read from the stream's title. Set it for a streamer whose title says nothing: GTA 6, Fortnite, Elden Ring.</small></label>
         <label class="f">Shortest clip (seconds)<input data-k="min_len" type="number" value="${c.min_len}"></label>
         <label class="f">Longest clip (seconds)<input data-k="max_len" type="number" value="${c.max_len}"></label>
